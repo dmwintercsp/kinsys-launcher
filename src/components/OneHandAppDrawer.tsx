@@ -1,0 +1,286 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { Pin, Search, Settings, X } from 'lucide-react';
+import type { Handedness, InstalledApp, RingTarget } from '../types/launcher';
+import { extractScrubberLetters, filterAppsByQuery } from '../utils/launcherState';
+import { triggerTactileFeedback } from '../utils/haptics';
+import { AppIconGlyph } from './AppIconGlyph';
+
+interface OneHandAppDrawerProps {
+  apps: InstalledApp[];
+  handedness: Handedness;
+  hapticsEnabled: boolean;
+  onLaunchApp: (app: InstalledApp) => void;
+  onPinApp: (appId: string, target: RingTarget) => void;
+  onOpenSettings: () => void;
+  onClose: () => void;
+}
+
+export function OneHandAppDrawer({
+  apps,
+  handedness,
+  hapticsEnabled,
+  onLaunchApp,
+  onPinApp,
+  onOpenSettings,
+  onClose,
+}: OneHandAppDrawerProps) {
+  const [query, setQuery] = useState('');
+  const [activeLetter, setActiveLetter] = useState<string | null>(null);
+  const [pinMenuAppId, setPinMenuAppId] = useState<string | null>(null);
+  const [pinConfirmation, setPinConfirmation] = useState<string | null>(null);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  const scrubberRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const filteredApps = useMemo(() => filterAppsByQuery(apps, query), [apps, query]);
+  const letters = useMemo(() => extractScrubberLetters(filteredApps), [filteredApps]);
+  const scrubberOnLeft = handedness === 'left';
+
+  const jumpToLetter = (letter: string) => {
+    if (letter !== activeLetter) {
+      setActiveLetter(letter);
+      triggerTactileFeedback('tick', hapticsEnabled);
+    }
+    const target = filteredApps.find((a) => (a.label[0] ?? '#').toUpperCase() === letter);
+    if (target) {
+      const el = itemRefs.current.get(target.id);
+      if (el && listRef.current) {
+        listRef.current.scrollTo({ top: el.offsetTop - 8, behavior: 'auto' });
+      }
+    }
+  };
+
+  const handleScrubPointer = (clientY: number) => {
+    const el = scrubberRef.current;
+    if (!el || letters.length === 0) return;
+    const rect = el.getBoundingClientRect();
+    const frac = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
+    const idx = Math.min(letters.length - 1, Math.floor(frac * letters.length));
+    jumpToLetter(letters[idx]);
+  };
+
+  const handlePinSelect = (app: InstalledApp, target: RingTarget) => {
+    onPinApp(app.id, target);
+    setPinMenuAppId(null);
+    triggerTactileFeedback('confirm', hapticsEnabled);
+    const label = target === 'primary' ? 'Inner Ring' : target === 'work' ? 'Work Ring' : 'Media Ring';
+    setPinConfirmation(`Pinned ${app.label} to ${label}`);
+    window.setTimeout(() => setPinConfirmation(null), 2200);
+  };
+
+  return (
+    <div
+      className="absolute inset-0 z-30 flex flex-col bg-[#0A0D14]/94 backdrop-blur-xl text-white"
+      role="dialog"
+      aria-label="One-Handed App Drawer"
+      data-testid="app-drawer"
+    >
+      {/* Top quiet header */}
+      <div className="flex items-center justify-between px-5 pt-10 pb-3 border-b border-white/10">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight text-white">All Apps</h2>
+          <p className="text-xs text-slate-400 tabular-nums">
+            {filteredApps.length} installed · Edge A–Z scrubber
+          </p>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="Open Launcher Customization"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <Settings size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close App Drawer"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Confirmation Banner */}
+      {pinConfirmation && (
+        <div className="mx-4 mt-2 px-3 py-2 rounded-xl bg-[#D94826]/20 border border-[#D94826]/40 text-xs text-orange-100">
+          {pinConfirmation}
+        </div>
+      )}
+
+      {/* Main Scrollable App List + Edge A-Z Scrubber */}
+      <div className="relative flex-1 min-h-0">
+        <div
+          ref={listRef}
+          className={`h-full overflow-y-auto sensu-scroll py-2 space-y-1 ${
+            scrubberOnLeft ? 'pl-11 pr-3' : 'pl-3 pr-11'
+          }`}
+        >
+          {filteredApps.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-48 text-center px-6">
+              <p className="text-sm font-medium text-slate-300">No apps match "{query}"</p>
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="mt-3 px-4 py-2 text-xs font-medium rounded-lg bg-white/10 text-white hover:bg-white/15"
+              >
+                Clear search
+              </button>
+            </div>
+          ) : (
+            filteredApps.map((app) => {
+              const isPinOpen = pinMenuAppId === app.id;
+              return (
+                <div
+                  key={app.id}
+                  ref={(node) => {
+                    if (node) itemRefs.current.set(app.id, node);
+                    else itemRefs.current.delete(app.id);
+                  }}
+                  className="rounded-xl"
+                >
+                  <div className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white/8 transition-colors">
+                    <button
+                      type="button"
+                      onClick={() => onLaunchApp(app)}
+                      className="flex-1 min-w-0 flex items-center gap-3 text-left py-1 min-h-[44px]"
+                    >
+                      <AppIconGlyph app={app} size={36} />
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-white truncate">{app.label}</div>
+                        <div className="text-[11px] text-slate-400 truncate">{app.category}</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Pin ${app.label} to Arc ring`}
+                      aria-expanded={isPinOpen}
+                      onClick={() => setPinMenuAppId(isPinOpen ? null : app.id)}
+                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                        isPinOpen
+                          ? 'bg-[#D94826] text-white'
+                          : 'text-slate-400 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      <Pin size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {isPinOpen && (
+                    <div className="flex items-center gap-1.5 px-3 pb-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handlePinSelect(app, 'primary')}
+                        className="flex-1 py-2 px-2 text-[11px] font-medium rounded-lg bg-white/12 hover:bg-white/20 text-white whitespace-nowrap"
+                      >
+                        Inner Ring
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePinSelect(app, 'work')}
+                        className="flex-1 py-2 px-2 text-[11px] font-medium rounded-lg bg-white/12 hover:bg-white/20 text-white whitespace-nowrap"
+                      >
+                        Work Ring
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handlePinSelect(app, 'media')}
+                        className="flex-1 py-2 px-2 text-[11px] font-medium rounded-lg bg-white/12 hover:bg-white/20 text-white whitespace-nowrap"
+                      >
+                        Media Ring
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Ergonomic Edge A-Z Thumb Scrubber */}
+        {query.trim() === '' && letters.length > 0 && (
+          <div
+            ref={scrubberRef}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              handleScrubPointer(e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (e.buttons === 1) handleScrubPointer(e.clientY);
+            }}
+            onPointerUp={() => setActiveLetter(null)}
+            onPointerCancel={() => setActiveLetter(null)}
+            className={`absolute top-2 bottom-2 w-7 rounded-full bg-white/8 flex flex-col items-center justify-evenly py-1.5 touch-none select-none ${
+              scrubberOnLeft ? 'left-2' : 'right-2'
+            }`}
+            aria-label="Alphabet thumb scrubber"
+          >
+            {letters.map((letter) => (
+              <button
+                key={letter}
+                type="button"
+                aria-label={`Jump to ${letter}`}
+                onClick={() => {
+                  jumpToLetter(letter);
+                  window.setTimeout(() => setActiveLetter(null), 450);
+                }}
+                className={`text-[10px] leading-none font-semibold w-5 h-4 flex items-center justify-center rounded-full transition-colors ${
+                  activeLetter === letter ? 'bg-[#D94826] text-white' : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                {letter}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Floating A-Z Letter Preview Bubble */}
+        {activeLetter && (
+          <div
+            className="absolute inset-0 flex items-center justify-center pointer-events-none"
+            aria-hidden="true"
+          >
+            <div className="w-16 h-16 rounded-full bg-[#D94826] text-white text-2xl font-display font-bold flex items-center justify-center shadow-xl">
+              {activeLetter}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom-Anchored Search Field (Always Inside Thumb Zone) */}
+      <div className="px-4 pt-2 pb-5 border-t border-white/10 bg-[#0A0D14]">
+        <label htmlFor="sensu-drawer-search" className="sr-only">
+          Search installed apps
+        </label>
+        <div className="relative flex items-center">
+          <Search
+            size={16}
+            className="absolute left-3.5 text-slate-400 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            id="sensu-drawer-search"
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search apps..."
+            className="w-full h-11 pl-10 pr-10 rounded-2xl bg-white/10 border border-white/15 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#D94826]"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              aria-label="Clear search query"
+              className="absolute right-2 w-8 h-8 rounded-full flex items-center justify-center text-slate-300 hover:text-white"
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Sensu Launcher",
+  "description": "An interactive one-handed Android launcher inspired by Sensu folding-fan radial controls, featuring concentric sub-rings, curved brightness and volume arc sliders, a bottom-anchored A-Z app drawer, and a live customization studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
