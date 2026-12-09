@@ -46,7 +46,7 @@ export function computePieMetrics(
   stageWidth?: number,
   outerRingEnabled = true
 ): PieMetrics {
-  const baseScale = Math.min(1.22, Math.max(0.82, pieScale));
+  const baseScale = Math.min(1.55, Math.max(0.82, pieScale));
   const clampedDead = Math.min(64, Math.max(32, deadZonePx));
 
   const ring1Depth = outerRingEnabled ? 54 : 64;
@@ -57,7 +57,7 @@ export function computePieMetrics(
     : clampedDead + 6 + ring1Depth + 8 + ring2Depth;
 
   const fitScale =
-    stageWidth && stageWidth > 0 ? Math.min(1.22, (stageWidth * 0.85) / unscaledOuter) : 1.22;
+    stageWidth && stageWidth > 0 ? Math.min(1.6, (stageWidth * 0.98) / unscaledOuter) : 1.6;
   const s = Math.min(baseScale, Math.max(0.66, fitScale));
 
   const dead = clampedDead * s;

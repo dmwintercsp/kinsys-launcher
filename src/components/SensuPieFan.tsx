@@ -348,14 +348,17 @@ export function SensuPieFan({
       return;
     }
 
-    if (skin.sliceTopology === 'mil-spec-brackets' && lastOpenStateRef.current) {
+    if (lastOpenStateRef.current) {
       const snap = lastOpenStateRef.current;
       lastOpenStateRef.current = null;
       setClosingState(snap);
-      collapseTimerRef.current = window.setTimeout(() => {
-        setClosingState(null);
-        collapseTimerRef.current = null;
-      }, MW2_TF141_MOTION.collapseMs);
+      collapseTimerRef.current = window.setTimeout(
+        () => {
+          setClosingState(null);
+          collapseTimerRef.current = null;
+        },
+        skin.sliceTopology === 'mil-spec-brackets' ? MW2_TF141_MOTION.collapseMs : 380
+      );
     } else {
       lastOpenStateRef.current = null;
       setClosingState(null);
@@ -897,7 +900,9 @@ export function SensuPieFan({
       ref={overlayRef}
       className={`absolute inset-0 z-[70] select-none touch-none ${
         isCollapsing
-          ? 'tf141-collapse-exit pointer-events-none'
+          ? isMilSpec
+            ? 'tf141-collapse-exit pointer-events-none'
+            : 'sensu-collapse-exit pointer-events-none'
           : isMilSpec
             ? 'tf141-scrim-enter'
             : isFrostbite

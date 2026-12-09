@@ -2,6 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <style>
+      /* First paint before the bundle loads: the launcher's dark
+         backdrop, never a white flash. Overlay surfaces (the Arc and
+         its tab) stay transparent so the app behind them shows. */
+      html { background: #07090d; }
+      html[data-surface] { background: transparent; }
+    </style>
+    <script>
+      (function () {
+        var s = new URLSearchParams(location.search).get('surface');
+        if (s) document.documentElement.setAttribute('data-surface', s);
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Kinto — One-Hand Android Launcher</title>
     <meta

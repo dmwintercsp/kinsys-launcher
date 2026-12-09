@@ -100,6 +100,8 @@ export function renderLucideAppIcon(name: AppIconName, size: number, color: stri
       return <Wallet {...props} />;
     case 'gamepad':
       return <Gamepad2 {...props} />;
+    case 'sparkles':
+      return <Sparkles {...props} />;
     case 'grid-3x3':
       return <Grid3X3 {...props} />;
   }

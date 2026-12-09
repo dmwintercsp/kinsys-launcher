@@ -10,6 +10,34 @@ import {
   MEDIA_TRACKS,
   WALLPAPERS,
 } from './data/apps';
+import {
+  isNativeShell,
+  nativeCloseArcOverlay,
+  nativeGetAiStatus,
+  nativeGetRecentNotifications,
+  nativeGetShizukuStatus,
+  nativeLaunch,
+  nativeLaunchApp,
+  nativeLockScreen,
+  nativeMediaCommand,
+  nativeOpenNotification,
+  nativeOpenShizukuApp,
+  nativeRequestShizukuPermission,
+  nativeRunDeviceAction,
+  nativeSetAutoRotate,
+  nativeSetBrightness,
+  nativeSetDnd,
+  nativeSetFlashlight,
+  nativeSetVolume,
+  nativeSetArcHandleConfig,
+  nativeStartArcOverlay,
+  onNativeShizukuChanged,
+  startNativeMediaPresenceSync,
+  startNativeMediaSync,
+  startNativeStateSync,
+  type NativeMediaSession,
+  type NativeShizukuStatus,
+} from './utils/nativeBridge';
 import type {
   AnchorEdge,
   DeviceRuntimeState,
@@ -54,7 +82,7 @@ import {
   reorderInnerSlices,
   updateInnerSlice,
 } from './utils/slicesArchitect';
-import type { ShieldTier } from './utils/auraOrbital';
+import type { AuraBriefPriorityItem, ShieldTier } from './utils/auraOrbital';
 import {
   type KintoIncomingSource,
   type KintoInfomaticStore,
@@ -67,10 +95,17 @@ import { AndroidPhoneStage } from './components/AndroidPhoneStage';
 import { AppearancePanel } from './components/AppearancePanel';
 import { KotlinSourcePanel } from './components/KotlinSourcePanel';
 import { MobileSettingsSheet } from './components/MobileSettingsSheet';
+import OnboardingSheet, { isOnboardingComplete } from './components/OnboardingSheet';
 import { RingEditorPanel } from './components/RingEditorPanel';
 import { StudioHomePanel } from './components/StudioHomePanel';
 
 const STORAGE_KEY = 'sensu_launcher_config_v3';
+/** True when this page instance lives in the always-on-top Arc overlay
+ *  window (?surface=arc): render only the stage, transparent, and let
+ *  the native side collapse the window when the pie closes. */
+const ARC_MODE =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('surface') === 'arc';
 const LEGACY_STORAGE_KEY = 'sensu_launcher_config_v2';
 
 function loadInitialConfig(): LauncherConfig {
@@ -117,7 +152,10 @@ function useIsStudioLayout(): boolean {
 }
 
 export default function App() {
-  const isStudioLayout = useIsStudioLayout();
+  // In the native shell this is a LAUNCHER at any width — the
+  // desktop Studio layout is for the web preview only. (An unfolded
+  // Fold crossed the width breakpoint and showed the Studio page.)
+  const isStudioLayout = useIsStudioLayout() && !isNativeShell();
   const [config, setConfig] = useState<LauncherConfig>(loadInitialConfig);
   const [activeTab, setActiveTab] = useState<StudioTab>('home');
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -158,11 +196,26 @@ export default function App() {
 
   // Live Kinto AI Infomatic Parser Store & Shield Tier (synced across AURA, Vane Smart Slice & Simulator)
   const [shieldTier, setShieldTier] = useState<ShieldTier>('free');
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(
+    () => isNativeShell() && !isOnboardingComplete()
+  );
   const [infomaticStore, setInfomaticStore] = useState<KintoInfomaticStore>(
     createInitialInfomaticStore
   );
+  const [mediaSession, setMediaSession] = useState<NativeMediaSession | null>(null);
+  const [nativeShizuku, setNativeShizuku] = useState<NativeShizukuStatus | null>(null);
   const [isParsingIncoming, setIsParsingIncoming] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
+
+  // In the shell, config.shizukuConnected is no longer a pretend
+  // toggle: it mirrors the real Shizuku state detected on the phone.
+  const effectiveConfig = useMemo(
+    () =>
+      isNativeShell() && nativeShizuku
+        ? { ...config, shizukuConnected: nativeShizuku.ready }
+        : config,
+    [config, nativeShizuku]
+  );
 
   const showShizukuStatusPill = (message: string) => {
     setShizukuStatusPill(message);
@@ -182,6 +235,121 @@ export default function App() {
       // Ignore storage quota or private mode errors
     }
   }, [config]);
+
+  // KinSys native shell: keep the media slot in sync with the real session.
+  useEffect(() => startNativeMediaSync(MEDIA_TRACKS), []);
+
+  // KinSys native shell: keep device-owned runtime state synced with the
+  // real phone (toggles, levels, battery, media playing).
+  useEffect(
+    () =>
+      startNativeStateSync((patch) =>
+        setRuntime((prev) => ({ ...prev, ...patch })),
+      ),
+    [],
+  );
+
+  // KinSys shell: track whether a REAL media session exists — the home
+  // media slot renders only while one does.
+  useEffect(() => startNativeMediaPresenceSync(setMediaSession), []);
+
+  // KinSys shell: keep the real Shizuku state fresh (poll + native push).
+  useEffect(() => {
+    if (!isNativeShell()) return;
+    const refresh = () => setNativeShizuku(nativeGetShizukuStatus());
+    refresh();
+    const off = onNativeShizukuChanged(refresh);
+    const timer = window.setInterval(refresh, 5000);
+    return () => {
+      off();
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  // KinSys shell: make sure the always-on-top Arc handle is up (it
+  // no-ops natively until the overlay grant exists).
+  useEffect(() => {
+    if (isNativeShell() && !ARC_MODE) nativeStartArcOverlay();
+  }, []);
+
+  // Arc overlay page: the native side asks for the pie via
+  // window.__kintoArcSetOpen(true) whenever its window expands.
+  useEffect(() => {
+    if (!ARC_MODE) return;
+    const open = () =>
+      setFanSignal({
+        nonce: Date.now() + Math.random(),
+        edge: config.handedness === 'left' ? 'left' : 'right',
+      });
+    (window as unknown as { __kintoArcSetOpen?: unknown }).__kintoArcSetOpen = (
+      v: boolean,
+    ) => {
+      if (v) open();
+    };
+    if (
+      (window as unknown as { __kintoArcOpenRequested?: unknown })
+        .__kintoArcOpenRequested
+    ) {
+      open();
+    }
+    // Mount-only: the open request is an edge signal, not a config stream.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleToggleFlashlight = () => {
+    const next = !runtime.flashlightOn;
+    nativeSetFlashlight(next);
+    setRuntime((prev) => ({ ...prev, flashlightOn: next }));
+  };
+
+  const handleToggleDnd = () => {
+    const next = !runtime.dndEnabled;
+    // In the shell, a false return means the DND access grant opened
+    // instead — leave the state alone and let the sync set the truth.
+    if (nativeSetDnd(next)) {
+      setRuntime((prev) => ({ ...prev, dndEnabled: next }));
+    }
+  };
+
+  const handleToggleAutoRotate = () => {
+    const next = !runtime.autoRotateEnabled;
+    if (nativeSetAutoRotate(next)) {
+      setRuntime((prev) => ({ ...prev, autoRotateEnabled: next }));
+    }
+  };
+
+  const handleTogglePlay = () => {
+    nativeMediaCommand(runtime.isPlaying ? 'pause' : 'play');
+    setRuntime((prev) => ({ ...prev, isPlaying: !prev.isPlaying }));
+  };
+
+  const handleNextTrack = () => {
+    nativeMediaCommand('next');
+    setRuntime((prev) => ({
+      ...prev,
+      trackIndex: (prev.trackIndex + 1) % MEDIA_TRACKS.length,
+      trackProgressSec: 0,
+    }));
+  };
+
+  const handlePrevTrack = () => {
+    nativeMediaCommand('previous');
+    setRuntime((prev) => ({
+      ...prev,
+      trackIndex: (prev.trackIndex - 1 + MEDIA_TRACKS.length) % MEDIA_TRACKS.length,
+      trackProgressSec: 0,
+    }));
+  };
+
+  const handleSetScreenLocked = (locked: boolean) => {
+    // In the shell, locking means locking the real phone. If the bridge
+    // had to open device-admin activation instead, stay unlocked here too.
+    if (locked && isNativeShell()) {
+      nativeLockScreen();
+      return;
+    }
+    setRuntime((prev) => ({ ...prev, screenLocked: locked }));
+  };
 
   useEffect(() => {
     if (!runtime.isPlaying) return;
@@ -216,6 +384,27 @@ export default function App() {
     [activeThemePalette]
   );
 
+  // KinSys shell: keep the native always-on-top tab in sync with the
+  // user's real handle settings (Edge & Feel) and theme accent.
+  useEffect(() => {
+    if (!isNativeShell() || ARC_MODE) return;
+    nativeSetArcHandleConfig({
+      side: config.handedness,
+      lengthPx: config.handleLengthPx,
+      thicknessPx: config.handleThicknessPx,
+      verticalPct: config.handleVerticalPct,
+      opacityPct: config.handleOpacityPct,
+      accent: activeThemePalette.primary,
+    });
+  }, [
+    config.handedness,
+    config.handleLengthPx,
+    config.handleThicknessPx,
+    config.handleVerticalPct,
+    config.handleOpacityPct,
+    activeThemePalette,
+  ]);
+
   const topAuraItem = useMemo(() => getTopPriorityItem(infomaticStore), [infomaticStore]);
 
   const ring1Slices = useMemo(
@@ -249,6 +438,17 @@ export default function App() {
   const handleLaunchApp = (app: InstalledApp) => {
     setPracticeMode(false);
     setMobileSheetOpen(false);
+    // KinSys native shell: launch the real app and stay on the launcher
+    // instead of opening the simulated in-app view.
+    if (nativeLaunchApp(app)) {
+      setDrawerOpen(false);
+      setRuntime((prev) => ({
+        ...prev,
+        assistantOpen: false,
+        recentAppIds: recordRecentApp(prev.recentAppIds, app.id, 6),
+      }));
+      return;
+    }
     setActiveApp(app);
     setDrawerOpen(false);
     setRuntime((prev) => ({
@@ -320,7 +520,7 @@ export default function App() {
   };
 
   const handleRequireShizukuForSlice = (sliceId: string, actionId: ShizukuActionId) => {
-    if (!config.shizukuConnected) {
+    if (!effectiveConfig.shizukuConnected) {
       setPendingShizukuRequest({ kind: 'assign-slice', sliceId, actionId });
       setShizukuSetupOpen(true);
       return;
@@ -343,7 +543,7 @@ export default function App() {
     sceneId: ContextSceneId,
     actionId: ShizukuActionId
   ) => {
-    if (!config.shizukuConnected) {
+    if (!effectiveConfig.shizukuConnected) {
       setPendingShizukuRequest({ kind: 'assign', actionId });
       setShizukuSetupOpen(true);
       return;
@@ -359,6 +559,13 @@ export default function App() {
   };
 
   const handleToggleShizukuConnected = () => {
+    // In the shell this is a real status, not a switch: open the setup
+    // sheet, which shows what the phone actually reports.
+    if (isNativeShell()) {
+      setPendingShizukuRequest(null);
+      setShizukuSetupOpen(true);
+      return;
+    }
     setConfig((prev) => {
       const next = !prev.shizukuConnected;
       showShizukuStatusPill(next ? 'Shizuku Connected' : 'Shizuku Disconnected');
@@ -367,6 +574,22 @@ export default function App() {
   };
 
   const runShizukuActionNow = (actionId: ShizukuActionId) => {
+    // KinSys native shell: run the real device equivalent. Panel actions
+    // open the genuine system panel — don't flip the simulated state and
+    // pretend the toggle happened; the state sync reports the truth.
+    if (isNativeShell()) {
+      const outcome = nativeRunDeviceAction(actionId);
+      if (outcome === 'panel') {
+        showShizukuStatusPill('Opening system settings');
+        return;
+      }
+      if (outcome === 'needs-shizuku') {
+        // Restricted until Shizuku is genuinely connected (Sensu's model).
+        setPendingShizukuRequest({ kind: 'execute', actionId });
+        setShizukuSetupOpen(true);
+        return;
+      }
+    }
     const result = executeShizukuPowerAction({
       runtime,
       actionId,
@@ -384,6 +607,10 @@ export default function App() {
   const runContextSceneNow = (sceneId: ContextSceneId) => {
     const scene = CONTEXT_SCENES.find((s) => s.id === sceneId) ?? CONTEXT_SCENES[0];
     const actions = config.sceneShizukuActions[sceneId] ?? scene.defaultActions;
+    // KinSys native shell: fire the real equivalent of each scene action.
+    if (isNativeShell()) {
+      for (const sceneAction of actions) nativeRunDeviceAction(sceneAction);
+    }
     const result = executeContextSceneActions({
       runtime,
       sceneLabel: scene.label,
@@ -400,7 +627,7 @@ export default function App() {
   };
 
   const handleTapShizukuAction = (actionId: ShizukuActionId) => {
-    if (!config.shizukuConnected) {
+    if (!effectiveConfig.shizukuConnected) {
       setPendingShizukuRequest({ kind: 'assign', actionId });
       setShizukuSetupOpen(true);
       return;
@@ -414,7 +641,7 @@ export default function App() {
   };
 
   const handleExecuteShizukuAction = (actionId: ShizukuActionId) => {
-    if (!config.shizukuConnected) {
+    if (!effectiveConfig.shizukuConnected && !isNativeShell()) {
       setPendingShizukuRequest({ kind: 'execute', actionId });
       setShizukuSetupOpen(true);
       return;
@@ -423,7 +650,7 @@ export default function App() {
   };
 
   const handleRunContextScene = (sceneId: ContextSceneId) => {
-    if (!config.shizukuConnected) {
+    if (!effectiveConfig.shizukuConnected && !isNativeShell()) {
       setPendingShizukuRequest({ kind: 'scene', sceneId });
       setShizukuSetupOpen(true);
       return;
@@ -432,6 +659,43 @@ export default function App() {
   };
 
   const handleConfirmShizukuStarted = () => {
+    if (isNativeShell()) {
+      const status = nativeGetShizukuStatus();
+      setNativeShizuku(status);
+      const pending = pendingShizukuRequest;
+      setShizukuSetupOpen(false);
+      setPendingShizukuRequest(null);
+      if (!status?.ready) {
+        showShizukuStatusPill(
+          !status?.installed
+            ? 'Shizuku is not installed on this phone'
+            : !status.binderAlive
+              ? 'Shizuku is installed but not running yet'
+              : 'Shizuku access not granted yet',
+        );
+        return;
+      }
+      if (pending?.kind === 'execute') {
+        runShizukuActionNow(pending.actionId);
+      } else if (pending?.kind === 'scene') {
+        runContextSceneNow(pending.sceneId);
+      } else if (pending?.kind === 'assign') {
+        if (!config.outerRingActionIds.includes(pending.actionId)) {
+          handleToggleOuterRingAction(pending.actionId);
+        }
+        showShizukuStatusPill('Shizuku Connected · Power Actions unlocked');
+      } else if (pending?.kind === 'assign-slice') {
+        handleUpdateInnerSlice(pending.sliceId, {
+          kind: 'app-or-shizuku',
+          shizukuActionId: pending.actionId,
+          appId: undefined,
+        });
+        showShizukuStatusPill('Shizuku Connected · Power Actions unlocked');
+      } else {
+        showShizukuStatusPill('Shizuku Connected · Power Actions unlocked');
+      }
+      return;
+    }
     const pending = pendingShizukuRequest;
     setShizukuSetupOpen(false);
     setPendingShizukuRequest(null);
@@ -486,10 +750,43 @@ export default function App() {
     }));
   };
 
+  // Brief taps open the EXACT conversation/event the item came from:
+  // the notification's own retained intent first, then the source app,
+  // then the previous app-resolution path (design preview).
+  /**
+   * Orb drop on a pinned anchor or context satellite: act on it.
+   * Satellites that mirror a live notification open that exact
+   * conversation/event; everything else launches the target app.
+   */
+  const handleAuraDropConfirm = (
+    target: import('./utils/auraOrbital').AuraDropTarget
+  ) => {
+    if (target.notificationId && nativeOpenNotification(target.notificationId)) {
+      return;
+    }
+    if (target.sourcePackage && nativeLaunch(target.sourcePackage)) {
+      return;
+    }
+    handleLaunchApp(target.app);
+  };
+
+  const handleOpenBriefItem = (item: AuraBriefPriorityItem) => {
+    if (item.notificationId && nativeOpenNotification(item.notificationId)) {
+      return;
+    }
+    if (item.sourcePackage && nativeLaunch(item.sourcePackage)) {
+      return;
+    }
+    const targetApp = appsByIdMap.get(item.appId);
+    if (targetApp) handleLaunchApp(targetApp);
+  };
+
   const handleSimulateIncoming = async (params: {
     text: string;
     source: KintoIncomingSource;
     sender?: string;
+    notificationId?: string;
+    sourcePackage?: string;
   }) => {
     setParseError(null);
     setIsParsingIncoming(true);
@@ -505,6 +802,8 @@ export default function App() {
           source: params.source,
           shieldTier,
           model,
+          notificationId: params.notificationId,
+          sourcePackage: params.sourcePackage,
         })
       );
     } catch (err) {
@@ -514,10 +813,79 @@ export default function App() {
     }
   };
 
+  // KinSys live feed: real notifications, classified on-device into the
+  // Aura brief / shield digest. Only runs in the shell, only when the
+  // on-device model is ready, and only for notifications that arrive
+  // after the first pass (the existing backlog is never re-processed).
+  const processedNotificationIdsRef = useRef<Set<string>>(new Set());
+  const notificationWatermarkRef = useRef<number>(0);
+  const notificationSyncBusyRef = useRef(false);
+  useEffect(() => {
+    if (!isNativeShell()) return;
+    let cancelled = false;
+    const NOISE_PACKAGES = new Set([
+      'android',
+      'com.android.systemui',
+      'com.android.shell',
+      'com.kintolauncher',
+    ]);
+    const sync = async () => {
+      if (notificationSyncBusyRef.current || cancelled) return;
+      if (nativeGetAiStatus()?.status !== 'available') return;
+      const items = nativeGetRecentNotifications();
+      if (notificationWatermarkRef.current === 0) {
+        notificationWatermarkRef.current = items.reduce(
+          (max, n) => Math.max(max, n.postedAt),
+          Date.now()
+        );
+        for (const n of items) processedNotificationIdsRef.current.add(n.id);
+        return;
+      }
+      const fresh = items
+        .filter(
+          (n) =>
+            n.postedAt >= notificationWatermarkRef.current &&
+            !processedNotificationIdsRef.current.has(n.id) &&
+            !NOISE_PACKAGES.has(n.packageName) &&
+            (n.text.trim().length > 0 || n.title.trim().length > 0)
+        )
+        .slice(0, 3);
+      if (fresh.length === 0) return;
+      notificationSyncBusyRef.current = true;
+      try {
+        for (const n of fresh) {
+          processedNotificationIdsRef.current.add(n.id);
+          if (cancelled) break;
+          const isMessageApp = /messag|sms|text|chat/i.test(
+            `${n.packageName} ${n.appLabel}`
+          );
+          await handleSimulateIncoming({
+            text: n.text || n.title,
+            source: isMessageApp ? 'sms' : 'notification',
+            sender: n.title || n.appLabel,
+            notificationId: n.id,
+            sourcePackage: n.packageName,
+          });
+        }
+      } finally {
+        notificationSyncBusyRef.current = false;
+      }
+    };
+    const timer = window.setInterval(sync, 15000);
+    sync();
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+    // Runs once on mount; handleSimulateIncoming is stable enough for the
+    // poll loop (it only writes through setState).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const mobileSettingsSheetEl = !isStudioLayout ? (
     <MobileSettingsSheet
       open={mobileSheetOpen}
-      config={config}
+      config={effectiveConfig}
       apps={INSTALLED_APPS}
       ring1Slices={ring1Slices}
       outerSlices={outerSlices}
@@ -544,7 +912,7 @@ export default function App() {
 
   const phoneStage = (
     <AndroidPhoneStage
-      config={config}
+      config={effectiveConfig}
       wallpaper={wallpaper}
       apps={INSTALLED_APPS}
       ring1Slices={ring1Slices}
@@ -563,15 +931,17 @@ export default function App() {
       }}
       onExitPractice={() => setPracticeMode(false)}
       onPinApp={handlePinApp}
-      onScrubBrightness={(val) => setRuntime((prev) => ({ ...prev, brightness: val }))}
-      onScrubVolume={(val) => setRuntime((prev) => ({ ...prev, volume: val }))}
-      onToggleFlashlight={() =>
-        setRuntime((prev) => ({ ...prev, flashlightOn: !prev.flashlightOn }))
-      }
-      onToggleDnd={() => setRuntime((prev) => ({ ...prev, dndEnabled: !prev.dndEnabled }))}
-      onToggleAutoRotate={() =>
-        setRuntime((prev) => ({ ...prev, autoRotateEnabled: !prev.autoRotateEnabled }))
-      }
+      onScrubBrightness={(val) => {
+        setRuntime((prev) => ({ ...prev, brightness: val }));
+        nativeSetBrightness(val);
+      }}
+      onScrubVolume={(val) => {
+        setRuntime((prev) => ({ ...prev, volume: val }));
+        nativeSetVolume(val);
+      }}
+      onToggleFlashlight={handleToggleFlashlight}
+      onToggleDnd={handleToggleDnd}
+      onToggleAutoRotate={handleToggleAutoRotate}
       onExecuteShizukuAction={handleExecuteShizukuAction}
       shizukuSetupOpen={shizukuSetupOpen}
       pendingShizukuActionId={
@@ -585,26 +955,14 @@ export default function App() {
         setShizukuSetupOpen(false);
         setPendingShizukuRequest(null);
       }}
-      onSetScreenLocked={(locked) => setRuntime((prev) => ({ ...prev, screenLocked: locked }))}
+      onSetScreenLocked={handleSetScreenLocked}
       onSetAssistantOpen={(open) => {
         if (open) setMobileSheetOpen(false);
         setRuntime((prev) => ({ ...prev, assistantOpen: open }));
       }}
-      onTogglePlay={() => setRuntime((prev) => ({ ...prev, isPlaying: !prev.isPlaying }))}
-      onNextTrack={() =>
-        setRuntime((prev) => ({
-          ...prev,
-          trackIndex: (prev.trackIndex + 1) % MEDIA_TRACKS.length,
-          trackProgressSec: 0,
-        }))
-      }
-      onPrevTrack={() =>
-        setRuntime((prev) => ({
-          ...prev,
-          trackIndex: (prev.trackIndex - 1 + MEDIA_TRACKS.length) % MEDIA_TRACKS.length,
-          trackProgressSec: 0,
-        }))
-      }
+      onTogglePlay={handleTogglePlay}
+      onNextTrack={handleNextTrack}
+      onPrevTrack={handlePrevTrack}
       onOpenSettings={handleOpenSettingsFromPhone}
       shieldTier={shieldTier}
       onSetShieldTier={setShieldTier}
@@ -616,8 +974,43 @@ export default function App() {
       showMobileSettingsButton={!isStudioLayout}
       mobileSettingsOpen={!isStudioLayout && mobileSheetOpen}
       mobileSettingsOverlay={mobileSettingsSheetEl}
+      mediaSession={mediaSession}
+      onOpenBriefItem={handleOpenBriefItem}
+      onAuraDropConfirm={handleAuraDropConfirm}
+      shizukuNativeStatus={
+        isNativeShell()
+          ? {
+              status: nativeShizuku ?? {
+                installed: false,
+                binderAlive: false,
+                permissionGranted: false,
+                ready: false,
+              },
+              onOpenApp: () => {
+                nativeOpenShizukuApp();
+              },
+              onRequestPermission: () => {
+                nativeRequestShizukuPermission();
+              },
+            }
+          : null
+      }
+      arcOverlayMode={ARC_MODE}
+      onPieClosed={ARC_MODE ? () => nativeCloseArcOverlay() : undefined}
     />
   );
+
+  // Arc overlay window: only the stage (handles + pie), transparent.
+  if (ARC_MODE) {
+    return (
+      <div
+        data-testid="arc-overlay-root"
+        className="w-full h-[100dvh] bg-transparent overflow-hidden"
+      >
+        <main className="w-full h-full">{phoneStage}</main>
+      </div>
+    );
+  }
 
   // Full-bleed native Android launcher on phone screens (< 768px)
   if (!isStudioLayout) {
@@ -629,6 +1022,9 @@ export default function App() {
         className="w-full h-[100dvh] bg-[#0B0D12] overflow-hidden"
       >
         <main className="w-full h-full">{phoneStage}</main>
+        {onboardingOpen && (
+          <OnboardingSheet onClose={() => setOnboardingOpen(false)} />
+        )}
       </div>
     );
   }
@@ -727,30 +1123,20 @@ export default function App() {
                   setActiveApp(null);
                   setDrawerOpen(true);
                 }}
-                onToggleFlashlight={() =>
-                  setRuntime((prev) => ({ ...prev, flashlightOn: !prev.flashlightOn }))
-                }
-                onToggleDnd={() =>
-                  setRuntime((prev) => ({ ...prev, dndEnabled: !prev.dndEnabled }))
-                }
-                onToggleAutoRotate={() =>
-                  setRuntime((prev) => ({ ...prev, autoRotateEnabled: !prev.autoRotateEnabled }))
-                }
+                onToggleFlashlight={handleToggleFlashlight}
+                onToggleDnd={handleToggleDnd}
+                onToggleAutoRotate={handleToggleAutoRotate}
                 onExecuteShizukuAction={handleExecuteShizukuAction}
-                onChangeBrightness={(val) =>
-                  setRuntime((prev) => ({ ...prev, brightness: val }))
-                }
-                onChangeVolume={(val) => setRuntime((prev) => ({ ...prev, volume: val }))}
-                onTogglePlay={() =>
-                  setRuntime((prev) => ({ ...prev, isPlaying: !prev.isPlaying }))
-                }
-                onNextTrack={() =>
-                  setRuntime((prev) => ({
-                    ...prev,
-                    trackIndex: (prev.trackIndex + 1) % MEDIA_TRACKS.length,
-                    trackProgressSec: 0,
-                  }))
-                }
+                onChangeBrightness={(val) => {
+                  setRuntime((prev) => ({ ...prev, brightness: val }));
+                  nativeSetBrightness(val);
+                }}
+                onChangeVolume={(val) => {
+                  setRuntime((prev) => ({ ...prev, volume: val }));
+                  nativeSetVolume(val);
+                }}
+                onTogglePlay={handleTogglePlay}
+                onNextTrack={handleNextTrack}
                 onLaunchApp={handleLaunchApp}
                 onUpdateConfig={updateConfig}
               />
@@ -794,6 +1180,9 @@ export default function App() {
           </div>
         </div>
       </main>
+      {onboardingOpen && (
+        <OnboardingSheet onClose={() => setOnboardingOpen(false)} />
+      )}
     </div>
   );
 }

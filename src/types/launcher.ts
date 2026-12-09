@@ -69,13 +69,14 @@ export type AppIconName =
   | 'play'
   | 'wallet'
   | 'gamepad'
+  | 'sparkles'
   | 'grid-3x3';
 
 export interface InstalledApp {
   id: string;
   packageName: string;
   label: string;
-  category: 'Communication' | 'Media' | 'Productivity' | 'Utilities' | 'Games';
+  category: 'Communication' | 'Media' | 'Productivity' | 'Utilities' | 'Games' | 'AI';
   iconName: AppIconName;
   accentBg: string;
   accentFg: string;
@@ -162,7 +163,10 @@ export interface LauncherConfig {
   edgeControlStyle: EdgeControlStyle;
   theme: SensuTheme;
   wallpaperId: string;
-  pieScale: number; // 0.85 .. 1.2
+  pieScale: number; // 0.85 .. 1.55
+  weatherEnabled: boolean;
+  weatherStyle: 'ambient' | 'contained';
+  weatherIntensity: number; // 0 .. 1
   deadZonePx: number; // 34 .. 62
   cornerRadiusPx: number; // 6 .. 20
   dimOpacityPct: number; // 10 .. 70
