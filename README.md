@@ -1,44 +1,31 @@
-# Kinto Launcher — Full Native Android Studio Project (Kotlin + Jetpack Compose)
+# KinSys Launcher
 
-Pre-configured from your active Kinto Studio look:
-- **Arc Skin:** Glass (`glass`)
-- **Arc Layout:** Kinetic Orbit (`orbit`)
-- **Color Palette:** Kinto Opalescent (`opalescent`)
-- **Min / Target SDK:** Android 10 (API 29) → Android 15 (API 35)
+Android runs the AI Studio React app, including Aura, Sudoku and Arc. The same Vite entry point serves the cover screen, the unfolded screen and the optional overlay. Edit the UI under `src/`. Gradle installs the locked npm dependencies, builds the Android bundle, and synchronizes it into `app/src/main/assets/www/` before packaging. Generated assets stay out of Git.
 
-## What Is Included
-- **All 15 Arc Skins** (Glass, Star-Dust, Monolith, Faceted Aperture, Tactical Wheel, Chrono Dial, Pip-Boy CRT, Sheikah Slate, Night City Net, N7 Omni-Tool, **Tactical Uplink**, **Frostbite HUD**, **Los Santos Wheel**, Spatial Glass, Discord Blurple) with distinct geometry, borders, textures, and slider track styles
-- **Both Spatial Layouts:** **Kinetic Orbit** (radial fan) and **Curved Spine** (vertical bezel stack)
-- **All 17 Decoupled Color Palettes** with live in-app **Look & Aura Settings** sheet persisted via `SharedPreferences`
-- **Tactical Uplink (CoD: MW2 2009) Craft:** Olive-black satellite grid, parabolic orbital arcs, `SAT-UPLINK // KH-11` telemetry, live `1px` phosphor green oscilloscope waveform (idle sonar blip + 50ms radio-chatter spike bursts), and static calibrated rangefinder tracks with `1px` degree ticks
-- **Kinto AURA Orb Home Screen (Real Data Only):** Animated opalescent particle orb tinted to your active theme, live **On-Device AI First (Gemini Nano via AICore) → Cloud Gemini Fallback** contextual indexer powered by real Android `NotificationListenerService`, `CalendarContract`, and `ClipboardManager` (zero fake/demo data)
-- **Foldable Phone Ready:** `resizeableActivity="true"` + full `configChanges` continuity plus automatic hinge-safe dual-pane layout when unfolded (`maxWidth >= 600.dp`) and dual Left/Right Arc edge triggers
-- **Real Android Hardware & Apps:** Launches your real installed apps (`PackageManager`), auto-populated Recents sub-ring, real Flashlight (`CameraManager`), real Brightness (`Settings.System`), real Media Volume (`AudioManager`), searchable A–Z App Drawer, and built-in playable **Sudoku**
+## Build
 
-## Option A: Build the APK With Only Your Phone (No Computer Needed — Free)
+Use JDK 17, Gradle 8.11.1, Android SDK 35, Node 22.12+ or 24, and npm. Set `ANDROID_HOME` or configure the SDK in Android Studio.
 
-This project includes a ready-to-run GitHub Actions workflow (`.github/workflows/build-apk.yml`) that compiles `app-debug.apk` in the cloud for free:
+- Run `gradle assembleDebug` for the usual `com.kintolauncher` package.
+- Run `gradle -PsideBySide=true assembleDebug` for **KinSys Test** (`com.kintolauncher.kinsys.test`). It keeps its own settings and Sudoku saves.
+- Install `app/build/outputs/apk/debug/app-debug.apk`. Select the desired launcher in Android's default Home app settings.
+- Run `gradle testDebugUnitTest`, `npm run lint`, and `node --import tsx --test src/utils/*.test.ts` to check the integration.
+- For desktop preview, run `npm ci` and `npm run dev`. The historical desktop Kotlin export is outside the Android build. Use Gradle here for the React APK.
 
-1. **Create a Free GitHub Repo**
-   - In Chrome on your phone, open [github.com/new](https://github.com/new), name it `kinto-launcher`, check **Add a README file**, and tap **Create repository**.
-2. **Upload the ZIP via GitHub Codespaces (in your phone browser)**
-   - Tap **Code → Codespaces → Create codespace on main**.
-   - Upload `kinto-android-starter.zip` into the file explorer, open the terminal, and run:
-     ```bash
-     unzip -o kinto-android-starter.zip && cp -r kinto-android-starter/. . && rm -rf kinto-android-starter kinto-android-starter.zip && git add -A && git commit -m "Kinto Launcher" && git push
-     ```
-3. **Download & Install the APK**
-   - Open your repo's **Actions** tab → tap **Build Kinto APK** (~2–3 min) → download the **kinto-launcher-debug-apk** artifact → unzip and tap `app-debug.apk` to install!
+If available, the build reads the existing signing configuration from `../keystore/keystore.properties`. Otherwise debug builds use the local Android debug key and release builds remain unsigned. Android requires the same signer for updates. Keep signing keys and passwords outside Git.
 
-## Option B: Build in Android Studio (PC / Mac)
+## Android bridge
 
-1. **Unzip & Open in Android Studio**
-   - Extract `kinto-android-starter.zip` and open the `kinto-android-starter` folder in **Android Studio** (Ladybug 2024.2+ or Meerkat).
-   - Wait for Gradle 8.11.1 to finish syncing.
-2. **Build the APK**
-   - In Android Studio: **Build → Build Bundle(s) / APK(s) → Build APK(s)** (or plug in your phone with USB Debugging and click **Run ▶**).
-   - Output APK: `app/build/outputs/apk/debug/app-debug.apk`
-3. **Install & Set as Home Launcher**
-   - Install `app-debug.apk` on your Android phone.
-   - Press Home (or go to *Settings → Apps → Default apps → Home app*) and select **Kinto**.
-   - Swipe inward or tap the edge handle to bloom **Arc**, or tap the top-right **Customize** icon to switch Skins, Layouts, and Color Palettes live on your device.
+Home sets the wallpaper window flag. The local HTTPS asset origin serves the transparent web UI and bundled fonts. Only the optional weather fetch can reach Open-Meteo from the page. The browser preview retains its wallpaper choices. Android controls the actual wallpaper on the phone.
+
+| KintoNative method | Behavior |
+| --- | --- |
+| getInstalledApps() | Returns JSON launcher packages, labels and available OS categories. React keeps its built-in Sudoku entry. |
+| launchApp(pkg) | Opens the package's launcher intent and reports success. |
+| setBrightness(value) | Accepts 0–1. Requires Modify system settings and switches to manual brightness when applied. |
+| setVolume(value) | Accepts 0–1 and changes the music stream. |
+| getMediaState() | Reads active sessions with notification access. Without readable track metadata, the home media slot stays hidden. |
+
+Notification access also lets the existing Aura listener read notifications. Overlay, microphone, location, device admin and Shizuku permissions serve separate optional features. Grant only those you want.
+
+On a physical device, check wallpaper motion, hinge transitions, edge gestures, app launches, brightness, volume and a playing media session. The JVM tests exercise Android plumbing separately from browser rendering.

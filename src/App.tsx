@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_LAUNCHER_CONFIG,
-  INSTALLED_APPS,
+  INSTALLED_APPS as catalog,
   MEDIA_TRACKS,
   WALLPAPERS,
 } from './data/apps';
@@ -33,7 +33,7 @@ import {
   nativeStartArcOverlay,
   onNativeShizukuChanged,
   startNativeMediaPresenceSync,
-  startNativeMediaSync,
+  deviceApps,
   startNativeStateSync,
   type NativeMediaSession,
   type NativeShizukuStatus,
@@ -162,22 +162,24 @@ export default function App() {
   const [practiceMode, setPracticeMode] = useState(false);
 
   const [runtime, setRuntime] = useState<DeviceRuntimeState>({
-    brightness: 0.88,
-    volume: 0.64,
+    brightness: isNativeShell() ? 0 : 0.88,
+    volume: isNativeShell() ? 0 : 0.64,
+    brightnessKnown: !isNativeShell(),
+    volumeKnown: !isNativeShell(),
     flashlightOn: false,
-    dndEnabled: true,
-    autoRotateEnabled: true,
-    wifiEnabled: true,
-    bluetoothEnabled: true,
-    mobileDataEnabled: true,
-    darkThemeEnabled: true,
+    dndEnabled: !isNativeShell(),
+    autoRotateEnabled: !isNativeShell(),
+    wifiEnabled: !isNativeShell(),
+    bluetoothEnabled: !isNativeShell(),
+    mobileDataEnabled: !isNativeShell(),
+    darkThemeEnabled: !isNativeShell(),
     batterySaverEnabled: false,
     screenLocked: false,
     assistantOpen: false,
-    recentAppIds: ['music', 'notes', 'maps', 'calendar'],
-    isPlaying: true,
+    recentAppIds: isNativeShell() ? [] : ['music', 'notes', 'maps', 'calendar'],
+    isPlaying: !isNativeShell(),
     trackIndex: 0,
-    trackProgressSec: 74,
+    trackProgressSec: isNativeShell() ? 0 : 74,
   });
 
   const [activeApp, setActiveApp] = useState<InstalledApp | null>(null);
@@ -230,14 +232,19 @@ export default function App() {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      if (!ARC_MODE) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
     } catch {
       // Ignore storage quota or private mode errors
     }
   }, [config]);
 
-  // KinSys native shell: keep the media slot in sync with the real session.
-  useEffect(() => startNativeMediaSync(MEDIA_TRACKS), []);
+  const [installedApps, setInstalledApps] = useState(() => deviceApps(catalog));
+  useEffect(() => {
+    if (!isNativeShell()) return;
+    const refresh = () => setInstalledApps(deviceApps(catalog));
+    window.addEventListener('kinsys-packages', refresh);
+    return () => window.removeEventListener('kinsys-packages', refresh);
+  }, []);
 
   // KinSys native shell: keep device-owned runtime state synced with the
   // real phone (toggles, levels, battery, media playing).
@@ -251,7 +258,10 @@ export default function App() {
 
   // KinSys shell: track whether a REAL media session exists — the home
   // media slot renders only while one does.
-  useEffect(() => startNativeMediaPresenceSync(setMediaSession), []);
+  useEffect(() => startNativeMediaPresenceSync(session => {
+    setMediaSession(session);
+    setRuntime(prev => ({ ...prev, isPlaying: !!session?.playing, trackProgressSec: session?.positionSec ?? 0 }));
+  }), []);
 
   // KinSys shell: keep the real Shizuku state fresh (poll + native push).
   useEffect(() => {
@@ -270,6 +280,16 @@ export default function App() {
   // no-ops natively until the overlay grant exists).
   useEffect(() => {
     if (isNativeShell() && !ARC_MODE) nativeStartArcOverlay();
+  }, []);
+
+  // The overlay is a separate document at the same origin. Follow Home edits.
+  useEffect(() => {
+    if (!ARC_MODE) return;
+    const sync = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY) setConfig(loadInitialConfig());
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
   }, []);
 
   // Arc overlay page: the native side asks for the pie via
@@ -296,6 +316,28 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!isNativeShell()) return;
+    const navigate = (event: Event) => {
+      const home = event.type === 'kinsys-home';
+      if (!home && event.defaultPrevented) return;
+      if (home || shizukuSetupOpen) setShizukuSetupOpen(false);
+      if (home || (!shizukuSetupOpen && mobileSheetOpen)) setMobileSheetOpen(false);
+      if (home || (!shizukuSetupOpen && !mobileSheetOpen)) {
+        setPracticeMode(false);
+        setDrawerOpen(false);
+        setActiveApp(null);
+        setRuntime(prev => ({ ...prev, assistantOpen: false }));
+      }
+    };
+    window.addEventListener('kinsys-back', navigate);
+    window.addEventListener('kinsys-home', navigate);
+    return () => {
+      window.removeEventListener('kinsys-back', navigate);
+      window.removeEventListener('kinsys-home', navigate);
+    };
+  }, [mobileSheetOpen, shizukuSetupOpen]);
+
   const handleToggleFlashlight = () => {
     const next = !runtime.flashlightOn;
     nativeSetFlashlight(next);
@@ -319,12 +361,12 @@ export default function App() {
   };
 
   const handleTogglePlay = () => {
-    nativeMediaCommand(runtime.isPlaying ? 'pause' : 'play');
+    if (isNativeShell()) return nativeMediaCommand(runtime.isPlaying ? 'pause' : 'play');
     setRuntime((prev) => ({ ...prev, isPlaying: !prev.isPlaying }));
   };
 
   const handleNextTrack = () => {
-    nativeMediaCommand('next');
+    if (isNativeShell()) return nativeMediaCommand('next');
     setRuntime((prev) => ({
       ...prev,
       trackIndex: (prev.trackIndex + 1) % MEDIA_TRACKS.length,
@@ -333,7 +375,7 @@ export default function App() {
   };
 
   const handlePrevTrack = () => {
-    nativeMediaCommand('previous');
+    if (isNativeShell()) return nativeMediaCommand('previous');
     setRuntime((prev) => ({
       ...prev,
       trackIndex: (prev.trackIndex - 1 + MEDIA_TRACKS.length) % MEDIA_TRACKS.length,
@@ -352,7 +394,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!runtime.isPlaying) return;
+    if (isNativeShell() || !runtime.isPlaying) return;
     const timer = window.setInterval(() => {
       setRuntime((prev) => {
         const track = MEDIA_TRACKS[prev.trackIndex % MEDIA_TRACKS.length];
@@ -408,8 +450,8 @@ export default function App() {
   const topAuraItem = useMemo(() => getTopPriorityItem(infomaticStore), [infomaticStore]);
 
   const ring1Slices = useMemo(
-    () => buildPrimaryPieSlices(config, INSTALLED_APPS, runtime.recentAppIds, topAuraItem),
-    [config, runtime.recentAppIds, topAuraItem]
+    () => buildPrimaryPieSlices(config, installedApps, runtime.recentAppIds, topAuraItem),
+    [config, installedApps, runtime.recentAppIds, topAuraItem]
   );
 
   const outerSlices = useMemo(
@@ -418,8 +460,8 @@ export default function App() {
   );
 
   const appsByIdMap = useMemo(
-    () => new Map(INSTALLED_APPS.map((a) => [a.id, a])),
-    []
+    () => new Map(installedApps.map((a) => [a.id, a])),
+    [installedApps]
   );
 
   const updateConfig = (patch: Partial<LauncherConfig>) => {
@@ -440,7 +482,12 @@ export default function App() {
     setMobileSheetOpen(false);
     // KinSys native shell: launch the real app and stay on the launcher
     // instead of opening the simulated in-app view.
-    if (nativeLaunchApp(app)) {
+    if (isNativeShell() && app.id !== 'sudoku') {
+      if (!nativeLaunchApp(app)) {
+        showShizukuStatusPill('App unavailable');
+        setInstalledApps(deviceApps(catalog));
+        return;
+      }
       setDrawerOpen(false);
       setRuntime((prev) => ({
         ...prev,
@@ -463,7 +510,7 @@ export default function App() {
       activeApp && runtime.recentAppIds[0] === activeApp.id
         ? runtime.recentAppIds[1] ?? runtime.recentAppIds[0]
         : runtime.recentAppIds[0];
-    const targetApp = INSTALLED_APPS.find((a) => a.id === targetId);
+    const targetApp = installedApps.find((a) => a.id === targetId);
     if (targetApp) handleLaunchApp(targetApp);
   };
 
@@ -886,7 +933,7 @@ export default function App() {
     <MobileSettingsSheet
       open={mobileSheetOpen}
       config={effectiveConfig}
-      apps={INSTALLED_APPS}
+      apps={installedApps}
       ring1Slices={ring1Slices}
       outerSlices={outerSlices}
       onUpdateConfig={updateConfig}
@@ -914,7 +961,7 @@ export default function App() {
     <AndroidPhoneStage
       config={effectiveConfig}
       wallpaper={wallpaper}
-      apps={INSTALLED_APPS}
+      apps={installedApps}
       ring1Slices={ring1Slices}
       outerSlices={outerSlices}
       runtime={runtime}
@@ -932,12 +979,12 @@ export default function App() {
       onExitPractice={() => setPracticeMode(false)}
       onPinApp={handlePinApp}
       onScrubBrightness={(val) => {
-        setRuntime((prev) => ({ ...prev, brightness: val }));
-        nativeSetBrightness(val);
+        if (nativeSetBrightness(val)) setRuntime(prev => ({ ...prev, brightness: val, brightnessKnown: true }));
+        else showShizukuStatusPill('Brightness unavailable. Check Modify system settings.');
       }}
       onScrubVolume={(val) => {
-        setRuntime((prev) => ({ ...prev, volume: val }));
-        nativeSetVolume(val);
+        if (nativeSetVolume(val)) setRuntime(prev => ({ ...prev, volume: val, volumeKnown: true }));
+        else showShizukuStatusPill('Media volume unavailable');
       }}
       onToggleFlashlight={handleToggleFlashlight}
       onToggleDnd={handleToggleDnd}
@@ -1110,7 +1157,7 @@ export default function App() {
               <StudioHomePanel
                 config={config}
                 runtime={runtime}
-                apps={INSTALLED_APPS}
+                apps={installedApps}
                 practiceMode={practiceMode}
                 onTriggerFan={triggerFan}
                 onTogglePractice={() => {
@@ -1146,7 +1193,7 @@ export default function App() {
               <RingEditorPanel
                 config={config}
                 runtime={runtime}
-                apps={INSTALLED_APPS}
+                apps={installedApps}
                 ring1Slices={ring1Slices}
                 outerSlices={outerSlices}
                 onUpdateConfig={updateConfig}
@@ -1169,7 +1216,7 @@ export default function App() {
             {activeTab === 'appearance' && (
               <AppearancePanel
                 config={config}
-                apps={INSTALLED_APPS}
+                apps={installedApps}
                 onUpdateConfig={updateConfig}
                 onLaunchApp={handleLaunchApp}
                 onResetDefaults={resetDefaults}

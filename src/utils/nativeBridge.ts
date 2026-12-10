@@ -14,7 +14,6 @@ import type {
   AppIconName,
   DeviceRuntimeState,
   InstalledApp,
-  MediaTrack,
 } from '../types/launcher';
 
 interface KintoNativeBridge {
@@ -23,9 +22,9 @@ interface KintoNativeBridge {
   /** Launches the app; returns false when the package cannot be launched. */
   launchApp(packageName: string): boolean;
   /** value: 0..1 fraction of system brightness range. */
-  setBrightness(value: number): void;
+  setBrightness(value: number): boolean;
   /** value: 0..1 fraction of music-stream volume range. */
-  setVolume(value: number): void;
+  setVolume(value: number): boolean;
   /** JSON string: { available, playing, title, artist, album, durationSec, positionSec } */
   getMediaState(): string;
   /** JSON string snapshot of the real device state (brightness, volume, toggles, battery). */
@@ -106,24 +105,14 @@ export function nativeLaunch(packageName: string): boolean {
   }
 }
 
-export function nativeSetBrightness(value: number): void {
-  const bridge = getKintoNative();
-  if (!bridge) return;
-  try {
-    bridge.setBrightness(value);
-  } catch {
-    // Shell without brightness access — the on-screen state still updates.
-  }
+export function nativeSetBrightness(value: number): boolean {
+  try { return getKintoNative()?.setBrightness(value) !== false; }
+  catch { return false; }
 }
 
-export function nativeSetVolume(value: number): void {
-  const bridge = getKintoNative();
-  if (!bridge) return;
-  try {
-    bridge.setVolume(value);
-  } catch {
-    // Shell without audio access — the on-screen state still updates.
-  }
+export function nativeSetVolume(value: number): boolean {
+  try { return getKintoNative()?.setVolume(value) !== false; }
+  catch { return false; }
 }
 
 export function nativeSetFlashlight(on: boolean): void {
@@ -449,15 +438,14 @@ export function startNativeMediaPresenceSync(
               positionSec: Number(state.positionSec) || 0,
             }
           : null;
-      const key = session
-        ? `${session.title}|${session.artist}|${session.playing}|${session.positionSec}`
-        : 'none';
+      const key = JSON.stringify(session);
       if (key !== lastKey) {
         lastKey = key;
         apply(session);
       }
     } catch {
-      // Unreadable this tick — keep the last known presence.
+      lastKey = '';
+      apply(null);
     }
   };
   tick();
@@ -478,7 +466,10 @@ export function startNativeStateSync(
   const tick = () => {
     try {
       const s = JSON.parse(bridge.getSystemState());
-      const patch: Partial<DeviceRuntimeState> = {};
+      const patch: Partial<DeviceRuntimeState> = {
+        brightnessKnown: Number.isFinite(s.brightness),
+        volumeKnown: Number.isFinite(s.volume),
+      };
       if (typeof s.brightness === 'number') patch.brightness = s.brightness;
       if (typeof s.volume === 'number') patch.volume = s.volume;
       if (typeof s.flashlightOn === 'boolean') patch.flashlightOn = s.flashlightOn;
@@ -494,17 +485,9 @@ export function startNativeStateSync(
         patch.darkThemeEnabled = s.darkThemeEnabled;
       if (typeof s.batterySaverEnabled === 'boolean')
         patch.batterySaverEnabled = s.batterySaverEnabled;
-      try {
-        const m = JSON.parse(bridge.getMediaState());
-        if (m && m.available && typeof m.playing === 'boolean') {
-          patch.isPlaying = m.playing;
-        }
-      } catch {
-        // Media unreadable this tick.
-      }
       if (Object.keys(patch).length > 0) apply(patch);
     } catch {
-      // Shell state unreadable this tick — keep current state.
+      apply({ brightnessKnown: false, volumeKnown: false });
     }
   };
   tick();
@@ -576,25 +559,8 @@ const CATEGORY_RULES: CategoryRule[] = [
   { match: /code|studio|terminal|developer/i, category: 'Utilities', iconName: 'code' },
 ];
 
-let lastNativeApps: Array<{ packageName: string; label: string }> = [];
-
-/**
- * Launches an app in the native shell. Authored entries can carry
- * placeholder package names that don't exist on the device (the
- * design's Camera is com.android.camera; a Samsung's real camera is
- * com.sec.android.app.camera) — when the direct launch fails,
- * resolve by label against the device's real installed apps before
- * giving up. (Without this, tapping Camera opened the simulated
- * in-app page instead of the real camera.)
- */
 export function nativeLaunchApp(app: InstalledApp): boolean {
-  if (nativeLaunch(app.packageName)) return true;
-  const wanted = app.label.trim().toLowerCase();
-  if (!wanted) return false;
-  const match = lastNativeApps.find(
-    (a) => a.label.trim().toLowerCase() === wanted
-  );
-  return match ? nativeLaunch(match.packageName) : false;
+  return nativeLaunch(app.packageName);
 }
 
 /** ApplicationInfo.category names the OS reports, mapped to drawer categories. */
@@ -637,48 +603,38 @@ function deriveAppMeta(
   };
 }
 
-/**
- * Merges the device's real launcher apps into the curated INSTALLED_APPS list,
- * in place. Curated entries keep their authored design metadata (matched by
- * package name); every other installed app is appended with derived metadata.
- * No-op outside the native shell.
- */
-export function mergeNativeInstalledApps(apps: InstalledApp[]): void {
+/** Keep authored IDs for matching ring shortcuts, including OEM equivalents.
+ * Only the bundled React Sudoku game exists without an Android package. */
+export function deviceApps(catalog: InstalledApp[]): InstalledApp[] {
   const bridge = getKintoNative();
-  if (!bridge) return;
-  let parsed: Array<{ packageName?: string; label?: string; category?: string }> = [];
+  if (!bridge) return catalog;
+  const result = catalog.filter(app => app.id === 'sudoku');
+  const seen = new Set<string>();
+  const used = new Set(result.map(app => app.id));
   try {
-    parsed = JSON.parse(bridge.getInstalledApps());
+    const entries: {packageName: string; label: string; category?: string}[] =
+      JSON.parse(bridge.getInstalledApps());
+    const packages = new Set(entries.map(entry => entry.packageName));
+    for (const entry of entries) {
+      const pkg = entry.packageName?.trim();
+      if (!pkg || seen.has(pkg)) continue;
+      seen.add(pkg);
+      const label = entry.label?.trim() || pkg;
+      const match = catalog.find(a => a.packageName === pkg) ??
+        catalog.find(a => !packages.has(a.packageName) && a.label.toLowerCase() === label.toLowerCase());
+      const authored = match && !used.has(match.id) ? match : undefined;
+      const meta = authored ?? deriveAppMeta(pkg, label);
+      const id = authored?.id ?? pkg;
+      used.add(id);
+      result.push({
+        ...meta, id, label, packageName: pkg, summary: label,
+        category: meta.category === 'AI' ? 'AI' : OS_CATEGORY_MAP[entry.category ?? ''] ?? meta.category,
+      });
+    }
   } catch {
-    return;
+    // No fabricated launcher entries if the package manager is unavailable.
   }
-  if (!Array.isArray(parsed)) return;
-  lastNativeApps = parsed
-    .filter((e) => e?.packageName && e?.label)
-    .map((e) => ({ packageName: e.packageName as string, label: e.label as string }));
-  const seen = new Set(apps.map((a) => a.packageName));
-  for (const entry of parsed) {
-    const packageName = entry?.packageName?.trim();
-    if (!packageName || packageName === 'com.kintolauncher') continue;
-    if (seen.has(packageName)) continue;
-    seen.add(packageName);
-    const label = entry.label?.trim() || packageName;
-    const derived = deriveAppMeta(packageName, label);
-    // Android's own per-app category (from the OS) outranks the keyword
-    // guess; the guess only fills in when the OS reports none.
-    const osCategory = OS_CATEGORY_MAP[entry.category ?? ''];
-    apps.push({
-      id: packageName,
-      packageName,
-      label,
-      summary: 'Installed on this device',
-      ...derived,
-      // The OS category outranks keyword guesses — except AI, which
-      // the OS has no bucket for and the AI rule detects directly.
-      ...(osCategory && derived.category !== 'AI' ? { category: osCategory } : {}),
-    });
-  }
-  apps.sort((a, b) => a.label.localeCompare(b.label));
+  return result.sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export interface NativeAiStatus {
@@ -860,39 +816,4 @@ export function nativeGetRecentNotifications(): NativeNotification[] {
   } catch {
     return [];
   }
-}
-
-/**
- * Polls the shell for the real media session and writes the current track
- * into slot 0 of the provided tracks array (the array the existing media UI
- * already reads). Returns a cleanup function. No-op outside the native shell.
- */
-export function startNativeMediaSync(tracks: MediaTrack[]): () => void {
-  const bridge = getKintoNative();
-  if (!bridge) return () => {};
-  let lastKey = '';
-  const tick = () => {
-    try {
-      const raw = bridge.getMediaState();
-      if (!raw) return;
-      const state = JSON.parse(raw);
-      if (!state || !state.available || !state.title) return;
-      const key = `${state.title}|${state.artist ?? ''}`;
-      if (key === lastKey) return;
-      lastKey = key;
-      tracks[0] = {
-        id: 'native-track',
-        title: String(state.title),
-        artist: String(state.artist ?? ''),
-        album: String(state.album ?? ''),
-        durationSec: Number(state.durationSec) > 0 ? Number(state.durationSec) : 240,
-        accent: '#D94826',
-      };
-    } catch {
-      // Media session not readable yet — keep the bundled tracks.
-    }
-  };
-  tick();
-  const timer = window.setInterval(tick, 2000);
-  return () => window.clearInterval(timer);
 }

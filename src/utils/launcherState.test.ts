@@ -84,7 +84,7 @@ test('sanitizeStoredConfig clamps out-of-range values and validates new Sensu th
   });
   assert.equal(safe.handedness, DEFAULT_LAUNCHER_CONFIG.handedness);
   assert.equal(safe.edgeControlStyle, 'spine');
-  assert.equal(safe.pieScale, 1.2);
+  assert.equal(safe.pieScale, 1.55);
   assert.equal(safe.deadZonePx, 34);
   assert.equal(safe.theme, 'retro');
   assert.equal(safe.handleShape, 'aurora');

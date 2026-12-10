@@ -1,5 +1,4 @@
 import type { InstalledApp, LauncherConfig, MediaTrack, WallpaperOption } from '../types/launcher';
-import { mergeNativeInstalledApps } from '../utils/nativeBridge';
 import { DEFAULT_ARC_SKIN } from '../utils/arcSkins';
 import {
   DEFAULT_OUTER_RING_ACTION_IDS,
@@ -345,8 +344,3 @@ export const DEFAULT_LAUNCHER_CONFIG: LauncherConfig = {
     focus: [...DEFAULT_SCENE_SHIZUKU_ACTIONS.focus],
   },
 };
-
-// KinSys native shell: when running inside the Android WebView shell, merge
-// the device's real launcher apps into the curated list above (curated design
-// metadata wins on package-name matches). No-op in a plain browser.
-mergeNativeInstalledApps(INSTALLED_APPS);

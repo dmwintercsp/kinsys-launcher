@@ -1,394 +1,227 @@
 package com.kintolauncher
 
-import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.os.Build
+import android.graphics.drawable.ColorDrawable
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import android.os.Bundle
-import android.provider.Settings
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.kintolauncher.aura.AuraContextIndexer
-import com.kintolauncher.aura.AuraIndexedItem
-import com.kintolauncher.data.InstalledAppsRepository
-import com.kintolauncher.data.LaunchableApp
-import com.kintolauncher.model.ArcCatalogs
-import com.kintolauncher.model.Handedness
-import com.kintolauncher.model.SettingsStore
-import com.kintolauncher.sudoku.SudokuCleanScreen
-import com.kintolauncher.ui.arc.AnchorEdge
-import com.kintolauncher.ui.arc.ArcEdgeOverlay
-import com.kintolauncher.ui.arc.OuterQuickAction
-import com.kintolauncher.ui.drawer.OneHandAppDrawer
-import com.kintolauncher.ui.home.AuraOrbHome
-import com.kintolauncher.ui.settings.KintoSettingsSheet
-import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import kotlin.math.roundToInt
+import android.view.WindowManager
+import android.webkit.WebView
 
-class MainActivity : ComponentActivity() {
+/**
+ * KinSys shell: a thin Android HOME launcher whose only job is to host the
+ * exact AI Studio web build (bundled in assets/www) in a transparent
+ * WebView over the user's live wallpaper, and to expose real device data
+ * to it through the KintoNative bridge. No launcher UI lives in native
+ * code — every screen, animation and menu is the web app's own.
+ *
+ * The bundle is served through WebViewAssetLoader under a local https
+ * origin: Chromium refuses to execute ES module scripts from file://
+ * URLs, which left the 1.1.0 build on a blank page.
+ */
+class MainActivity : Activity() {
+
+    companion object {
+        private const val HOME_URL =
+            "https://appassets.androidplatform.net/assets/www/index.html"
+    }
+
+    private lateinit var webView: WebView
+    private var arcPrefsListener:
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    private val packageChanges = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            signal("kinsys-packages")
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        AuraContextIndexer.init(applicationContext)
 
-        setContent {
-            val context = LocalContext.current
-            val scheme = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                dynamicDarkColorScheme(context)
-            } else {
-                darkColorScheme()
-            }
-
-            MaterialTheme(colorScheme = scheme) {
-                KintoLauncherRoot()
-            }
+        // Render over the user's live Android wallpaper.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.setBackgroundDrawable(ColorDrawable(0x00000000))
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            ) { signal("kinsys-back") }
         }
-    }
-}
-
-@Composable
-private fun KintoLauncherRoot() {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val config = LocalConfiguration.current
-    val isUnfolded = config.screenWidthDp >= 600
-
-    var settings by remember { mutableStateOf(SettingsStore.load(context)) }
-    val skin = remember(settings.skinId) { ArcCatalogs.skinById(settings.skinId) }
-    val palette = remember(settings.themeId) { ArcCatalogs.paletteById(settings.themeId) }
-    val auraSnapshot by AuraContextIndexer.snapshot.collectAsState()
-
-    var apps by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
-    var recentApps by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
-    var stageSize by remember { mutableStateOf(IntSize.Zero) }
-    var arcOpen by remember { mutableStateOf(false) }
-    var arcEdge by remember { mutableStateOf(AnchorEdge.RIGHT) }
-    var arcAnchor by remember { mutableStateOf(Offset.Zero) }
-    var drawerOpen by remember { mutableStateOf(false) }
-    var settingsOpen by remember { mutableStateOf(false) }
-    var sudokuOpen by remember { mutableStateOf(false) }
-    var torchOn by remember { mutableStateOf(false) }
-    var brightness by remember { mutableFloatStateOf(InstalledAppsRepository.readBrightnessFraction(context)) }
-    var volume by remember { mutableFloatStateOf(InstalledAppsRepository.readVolumeFraction(context)) }
-    var clockText by remember { mutableStateOf("") }
-    var dateText by remember { mutableStateOf("") }
-
-    val calendarPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) {
-        AuraContextIndexer.refreshPermissionsAndSensors(context)
-    }
-
-    // Smooth foldable transition: close floating Arc if screen folds/unfolds mid-gesture
-    LaunchedEffect(isUnfolded) {
-        arcOpen = false
-    }
-
-    // Refresh real notifications permission, Calendar events & Clipboard on every return to Home
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                AuraContextIndexer.refreshPermissionsAndSensors(context)
-                brightness = InstalledAppsRepository.readBrightnessFraction(context)
-                volume = InstalledAppsRepository.readVolumeFraction(context)
-            }
+        webView = createMainWebView()
+        val changes = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(Unit) {
-        apps = InstalledAppsRepository.loadApps(context)
-        AuraContextIndexer.refreshPermissionsAndSensors(context)
-    }
-
-    LaunchedEffect(Unit) {
-        val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
-        val dateFmt = SimpleDateFormat("EEEE, MMM d", Locale.getDefault())
-        while (true) {
-            val now = Date()
-            clockText = timeFmt.format(now)
-            dateText = dateFmt.format(now)
-            delay(15_000L)
-        }
-    }
-
-    fun launchAndTrack(app: LaunchableApp) {
-        recentApps = (listOf(app) + recentApps.filterNot { it.packageName == app.packageName }).take(6)
-        InstalledAppsRepository.launchApp(context, app.packageName)
-    }
-
-    fun openAuraItem(item: AuraIndexedItem) {
-        val launchedPending = runCatching {
-            item.pendingIntent?.send()
-            item.pendingIntent != null
-        }.getOrDefault(false)
-        if (!launchedPending && !item.packageName.isNullOrBlank()) {
-            InstalledAppsRepository.launchApp(context, item.packageName)
-        }
-    }
-
-    BackHandler(enabled = true) {
-        when {
-            arcOpen -> arcOpen = false
-            settingsOpen -> settingsOpen = false
-            drawerOpen -> drawerOpen = false
-            sudokuOpen -> sudokuOpen = false
-        }
-    }
-
-    val showRightEdge = isUnfolded || settings.handedness == Handedness.RIGHT || settings.handedness == Handedness.BOTH
-    val showLeftEdge = isUnfolded || settings.handedness == Handedness.LEFT || settings.handedness == Handedness.BOTH
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .onSizeChanged { stageSize = it }
-    ) {
-        // 1. Foldable-Aware Kinto AURA Orb Home Screen (100% real data, AI Studio visual parity)
-        AuraOrbHome(
-            clockText = clockText,
-            dateText = dateText,
-            brightnessPct = (brightness * 100).roundToInt(),
-            volumePct = (volume * 100).roundToInt(),
-            skin = skin,
-            palette = palette,
-            layoutMode = settings.layoutMode,
-            auraSnapshot = auraSnapshot,
-            pinnedApps = apps.take(4),
-            totalAppsCount = apps.size,
-            onLaunchApp = ::launchAndTrack,
-            onOpenAuraItem = ::openAuraItem,
-            onDismissAuraItem = { AuraContextIndexer.dismissPriorityItem(it) },
-            onToggleProShield = { pro ->
-                AuraContextIndexer.updateAiConfig(
-                    context,
-                    auraSnapshot.aiConfig.copy(proDeepShieldEnabled = pro)
-                )
-            },
-            onGrantNotificationAccess = { AuraContextIndexer.openNotificationAccessSettings(context) },
-            onOpenCustomize = { settingsOpen = true },
-            onOpenSudoku = { sudokuOpen = true },
-            onOpenDrawer = { drawerOpen = true }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, packageChanges, changes, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
         )
 
-        // 2. Right Edge Handle Trigger (Sleek AI Studio frosted translucent pill handle)
-        if (showRightEdge) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(28.dp)
-                    .fillMaxHeight(0.46f)
-                    .pointerInput(stageSize) {
-                        detectDragGestures(
-                            onDragStart = { startOffset ->
-                                val touchY = (stageSize.height * 0.27f + startOffset.y)
-                                    .coerceIn(stageSize.height * 0.30f, stageSize.height * 0.72f)
-                                arcEdge = AnchorEdge.RIGHT
-                                arcAnchor = Offset(stageSize.width.toFloat() - 6f, touchY)
-                                arcOpen = true
-                            },
-                            onDrag = { _, _ -> }
-                        )
-                    }
-                    .clickable {
-                        arcEdge = AnchorEdge.RIGHT
-                        arcAnchor = Offset(stageSize.width.toFloat() - 6f, stageSize.height * 0.56f)
-                        arcOpen = true
-                    },
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(end = 3.dp)
-                        .width(4.dp)
-                        .height(86.dp)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.28f),
-                                    palette.primary.copy(alpha = 0.78f),
-                                    Color.White.copy(alpha = 0.28f)
-                                )
-                            ),
-                            shape = RoundedCornerShape(99.dp)
-                        )
-                        .border(0.6.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
-                )
+        // Claim the edge-tab strip inside the launcher too: without
+        // gesture-exclusion rects, an edge swipe meant for the tab is
+        // eaten by the system Back gesture (the back-arrow failure).
+        webView.post { applyMainGestureExclusion() }
+        // Keep the exclusion strip in step with Edge & Feel changes.
+        val listener =
+            android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+                webView.post { applyMainGestureExclusion() }
             }
+        arcPrefsListener = listener
+        KintoArcOverlayService.handlePrefs(this)
+            .registerOnSharedPreferenceChangeListener(listener)
+
+        setContentView(webView)
+        webView.loadUrl(HOME_URL)
+    }
+
+    /**
+     * Builds the launcher's WebView. Factored out so a dead Chromium
+     * renderer can be replaced wholesale (see onRenderProcessGone).
+     */
+    private fun createMainWebView(): WebView {
+        val web = WebView(this)
+        // Fully transparent so the wallpaper shows through the web glass.
+        web.setBackgroundColor(0x00000000)
+        // The home screen must be READY when the user comes back to
+        // it: ask Chromium to treat this renderer as important and to
+        // keep that importance while the launcher is in the
+        // background, so the renderer (and the painted home page)
+        // survives instead of dying and reloading to a white screen.
+        try {
+            web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+        } catch (t: Throwable) {
+            // Older WebView builds: not fatal.
         }
 
-        // 3. Left Edge Handle Trigger (Sleek AI Studio frosted translucent pill handle)
-        if (showLeftEdge) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .width(28.dp)
-                    .fillMaxHeight(0.46f)
-                    .pointerInput(stageSize) {
-                        detectDragGestures(
-                            onDragStart = { startOffset ->
-                                val touchY = (stageSize.height * 0.27f + startOffset.y)
-                                    .coerceIn(stageSize.height * 0.30f, stageSize.height * 0.72f)
-                                arcEdge = AnchorEdge.LEFT
-                                arcAnchor = Offset(6f, touchY)
-                                arcOpen = true
-                            },
-                            onDrag = { _, _ -> }
-                        )
-                    }
-                    .clickable {
-                        arcEdge = AnchorEdge.LEFT
-                        arcAnchor = Offset(6f, stageSize.height * 0.56f)
-                        arcOpen = true
-                    },
-                contentAlignment = Alignment.CenterStart
-            ) {
-                Box(
-                    modifier = Modifier
-                        .padding(start = 3.dp)
-                        .width(4.dp)
-                        .height(86.dp)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.28f),
-                                    palette.primary.copy(alpha = 0.78f),
-                                    Color.White.copy(alpha = 0.28f)
-                                )
-                            ),
-                            shape = RoundedCornerShape(99.dp)
-                        )
-                        .border(0.6.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
-                )
-            }
+        web.configureLauncher()
+        // WebView ignores content padding on some releases. Size its parent instead.
+        val content = findViewById<android.view.View>(android.R.id.content)
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        web.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyMainGestureExclusion() }
+
+        web.addJavascriptInterface(
+            KintoNativeBridge(this) { js ->
+                webView.post { webView.evaluateJavascript(js, null) }
+            },
+            "KintoNative"
+        )
+
+        // Real Shizuku state changes get pushed into the page.
+        KintoShizuku.attach()
+        KintoShizuku.pushJs = { js ->
+            webView.post { webView.evaluateJavascript(js, null) }
         }
 
-        // 4. Full Multi-Skin Kinetic Orbit & Curved Spine Arc Edge Overlay
-        ArcEdgeOverlay(
-            isOpen = arcOpen,
-            edge = arcEdge,
-            anchor = arcAnchor,
-            clockText = clockText,
-            dateText = dateText,
-            apps = apps,
-            recentApps = recentApps,
-            skin = skin,
-            palette = palette,
-            layoutMode = settings.layoutMode,
-            outerRingEnabled = settings.outerRingEnabled,
-            slidersEnabled = settings.curvedSlidersEnabled,
-            brightness = brightness,
-            volume = volume,
-            torchOn = torchOn,
-            onLaunchApp = ::launchAndTrack,
-            onOuterAction = { action ->
-                when (action) {
-                    OuterQuickAction.FLASHLIGHT -> {
-                        val next = !torchOn
-                        if (InstalledAppsRepository.toggleTorch(context, next)) torchOn = next
-                    }
-                    OuterQuickAction.ALL_APPS -> drawerOpen = true
-                    OuterQuickAction.CUSTOMIZE -> settingsOpen = true
-                    OuterQuickAction.SETTINGS -> {
-                        context.startActivity(
-                            Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
+        web.webViewClient = object : LauncherPage(applicationContext) {
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: android.webkit.RenderProcessGoneDetail
+            ): Boolean {
+                // The Chromium renderer process died (typically memory
+                // pressure while a heavy app was in front). Unhandled,
+                // Android kills the whole app with it — the user sees
+                // Samsung's "closed because this app has a bug" dialog.
+                // Handled: swap in a fresh WebView and reload home.
+                try {
+                    (view.parent as? android.view.ViewGroup)?.removeView(view)
+                    view.destroy()
+                } catch (t: Throwable) {
                 }
-            },
-            onScrubBrightness = { value ->
-                brightness = value
-                InstalledAppsRepository.setBrightnessFraction(context, value)
-            },
-            onScrubVolume = { value ->
-                volume = value
-                InstalledAppsRepository.setVolumeFraction(context, value)
-            },
-            onDismiss = { arcOpen = false }
-        )
-
-        // 5. In-App Look & AURA AI Settings Sheet
-        if (settingsOpen) {
-            KintoSettingsSheet(
-                settings = settings,
-                auraSnapshot = auraSnapshot,
-                onUpdateSettings = { next ->
-                    settings = next
-                    SettingsStore.save(context, next)
-                },
-                onUpdateAuraAiConfig = { nextAi ->
-                    AuraContextIndexer.updateAiConfig(context, nextAi)
-                },
-                onGrantNotificationAccess = {
-                    AuraContextIndexer.openNotificationAccessSettings(context)
-                },
-                onRequestCalendarAccess = {
-                    calendarPermissionLauncher.launch(Manifest.permission.READ_CALENDAR)
-                },
-                onClose = { settingsOpen = false }
-            )
+                val fresh = createMainWebView()
+                webView = fresh
+                setContentView(fresh)
+                fresh.post { applyMainGestureExclusion() }
+                fresh.loadUrl(HOME_URL)
+                return true
+            }
         }
+        return web
+    }
 
-        // 6. Thumb-Reachable A-Z Installed Apps Drawer
-        if (drawerOpen) {
-            OneHandAppDrawer(
-                apps = apps,
-                palette = palette,
-                onLaunchApp = { app ->
-                    drawerOpen = false
-                    launchAndTrack(app)
-                },
-                onClose = { drawerOpen = false }
+    private fun signal(event: String) {
+        webView.evaluateJavascript("window.dispatchEvent(new Event('$event',{cancelable:true}))", null)
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onBackPressed() = signal("kinsys-back")
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_MAIN) signal("kinsys-home")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        KintoArcOverlayService.start(this)
+        signal("kinsys-packages")
+        // The launcher's own designed handle shows here — the overlay
+        // tab steps aside so there is never a double tab at home.
+        KintoArcOverlayService.setLauncherForeground(this, true)
+    }
+
+    override fun onPause() {
+        KintoArcOverlayService.setLauncherForeground(this, false)
+        super.onPause()
+    }
+
+    /**
+     * Excludes the tab's strip of the screen edge from the system
+     * Back gesture, using the same stored handle settings as the
+     * overlay (mirrors the web handle's placement math).
+     */
+    private fun applyMainGestureExclusion() {
+        try {
+            val web = webView
+            val prefs = KintoArcOverlayService.handlePrefs(this)
+            val side = prefs.getString(KintoArcOverlayService.KEY_SIDE, "right") ?: "right"
+            val lengthDp = prefs.getInt(KintoArcOverlayService.KEY_LENGTH, 120).coerceIn(36, 220)
+            val verticalPct = prefs.getInt(KintoArcOverlayService.KEY_VERTICAL, 60).coerceIn(18, 84)
+            val density = resources.displayMetrics.density
+            val w = web.width
+            val h = web.height
+            if (w == 0 || h == 0) return
+            // verticalPct names the CENTRE of the visual tab (the web
+            // handle zone maps it so). Centre the exclusion strip on
+            // that same point — an earlier version treated it as the
+            // tab's top, leaving the tab's upper half outside the
+            // strip, where the system Back gesture ate the swipe.
+            val centerY = verticalPct / 100f * h
+            val rectH = minOf(
+                (200 * density).toInt(),
+                (lengthDp * density).toInt() + (40 * density).toInt()
             )
-        }
-
-        // 7. Built-in Playable Native Sudoku Screen
-        if (sudokuOpen) {
-            SudokuCleanScreen(onClose = { sudokuOpen = false })
+            val top = (centerY - rectH / 2f).toInt().coerceIn(0, (h - rectH).coerceAtLeast(0))
+            val stripW = (44 * density).toInt()
+            val rect = if (side == "left") {
+                android.graphics.Rect(0, top, stripW, top + rectH)
+            } else {
+                android.graphics.Rect(w - stripW, top, w, top + rectH)
+            }
+            web.systemGestureExclusionRects = listOf(rect)
+        } catch (t: Throwable) {
+            // Best-effort — the launcher still works without it.
         }
     }
+
+    override fun onDestroy() {
+        arcPrefsListener?.let {
+            KintoArcOverlayService.handlePrefs(this)
+                .unregisterOnSharedPreferenceChangeListener(it)
+        }
+        unregisterReceiver(packageChanges)
+        arcPrefsListener = null
+        (webView.parent as? android.view.ViewGroup)?.removeView(webView)
+        webView.destroy()
+        super.onDestroy()
+    }
+
 }

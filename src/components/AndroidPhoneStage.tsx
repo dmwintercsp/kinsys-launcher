@@ -734,6 +734,20 @@ export function AndroidPhoneStage({
     gestureRafRef.current = window.requestAnimationFrame(stepFrame);
   };
 
+  useEffect(() => {
+    if (!isNativeShell() || !pieState.isOpen) return;
+    const dismiss = (event: Event) => {
+      event.preventDefault();
+      closePie('cancel');
+    };
+    window.addEventListener('kinsys-back', dismiss, true);
+    window.addEventListener('kinsys-home', dismiss, true);
+    return () => {
+      window.removeEventListener('kinsys-back', dismiss, true);
+      window.removeEventListener('kinsys-home', dismiss, true);
+    };
+  }, [pieState.isOpen, closePie]);
+
   const executeAction = (action: PieAction, displayLabel: string) => {
     if (action.type === 'open-sub-ring') {
       openSubRingNow(action);
@@ -1735,11 +1749,11 @@ export function AndroidPhoneStage({
       className="relative w-full h-full overflow-hidden select-none touch-none bg-[#0B0D12] text-white"
       style={{
         ...(arcThemeVars as React.CSSProperties),
-        backgroundImage: wallpaper.fallbackGradient,
+        backgroundImage: isNativeShell() ? undefined : wallpaper.fallbackGradient,
       }}
     >
       {/* Live Wallpaper Layer */}
-      {!imgFailed && !practiceMode && (
+      {!isNativeShell() && !imgFailed && !practiceMode && (
         <img
           src={wallpaper.imageUrl}
           alt={`${wallpaper.name} wallpaper`}
@@ -1749,8 +1763,8 @@ export function AndroidPhoneStage({
         />
       )}
 
-      {/* Measured contrast scrim (subtly responds to Shizuku Dark Theme toggle) */}
-      <div
+      {/* Keep the translucent contrast scrim on Home only. */}
+      {!arcOverlayMode && <div
         className="absolute inset-0 pointer-events-none transition-all duration-300"
         style={{
           background: practiceMode
@@ -1759,10 +1773,10 @@ export function AndroidPhoneStage({
               ? 'linear-gradient(180deg, rgba(6,8,14,0.62) 0%, rgba(6,8,14,0.16) 36%, rgba(6,8,14,0.12) 72%, rgba(6,8,14,0.68) 100%)'
               : 'linear-gradient(180deg, rgba(226,232,240,0.22) 0%, rgba(248,250,252,0.06) 36%, rgba(15,23,42,0.16) 72%, rgba(15,23,42,0.52) 100%)',
         }}
-      />
+      />}
 
-      {/* Android Status Bar (auto-adapts to dark or light Sudoku themes) */}
-      <div
+      {/* Android draws its own status bar in the shell. */}
+      {!isNativeShell() && <div
         className={`relative flex items-center justify-between px-6 pt-3 pb-1 text-xs font-medium transition-colors duration-200 ${
           activeApp?.id === 'sudoku'
             ? sudokuIsLight
@@ -1819,7 +1833,7 @@ export function AndroidPhoneStage({
             <span>88%</span>
           </span>
         </div>
-      </div>
+      </div>}
 
       {/* Live weather layer — real conditions over the wallpaper,
           under the home content (shell only) */}
@@ -1832,7 +1846,7 @@ export function AndroidPhoneStage({
       )}
 
       {/* Practice Sandbox Layer OR Ambient Launcher Home Screen */}
-      {practiceMode ? (
+      {arcOverlayMode ? null : practiceMode ? (
         <div
           className="relative z-10 flex flex-col justify-between h-[calc(100%-36px)] px-6 pt-5 pb-6"
           data-testid="practice-mode-view"
@@ -1880,7 +1894,7 @@ export function AndroidPhoneStage({
       ) : (
         <div className="relative z-10 px-6 pt-2">
           {/* Unobtrusive Top-Left '🧪' Live Context Simulator Pill */}
-          {homeScreenVisible && (
+          {!isNativeShell() && homeScreenVisible && (
             <div className="mb-2 flex items-center justify-start">
               <SimulateIncomingDrawer
                 shieldTier={shieldTier}
@@ -1903,8 +1917,8 @@ export function AndroidPhoneStage({
           </div>
           <div className="mt-1.5 text-sm font-medium text-white/85">{dateString}</div>
           <div className="mt-1 text-xs text-white/60 tabular-nums">
-            {weatherPrefix}Brightness {Math.round(runtime.brightness * 100)}% · Volume{' '}
-            {Math.round(runtime.volume * 100)}%
+            {weatherPrefix}Brightness {runtime.brightnessKnown === false ? '—' : Math.round(runtime.brightness * 100) + '%'} · Volume{' '}
+            {runtime.volumeKnown === false ? '—' : Math.round(runtime.volume * 100) + '%'}
           </div>
 
           {/* Media slot — KinSys shell: REAL media sessions only. No
@@ -2289,7 +2303,7 @@ export function AndroidPhoneStage({
       {/* Live Brightness Dimming Filter (keeps Sensu pie crisp above z-25) */}
       <div
         className="absolute inset-0 z-[25] bg-black pointer-events-none transition-opacity duration-100"
-        style={{ opacity: dimOpacity }}
+        style={{ opacity: isNativeShell() ? 0 : dimOpacity }}
         aria-hidden="true"
       />
     </div>

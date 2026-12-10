@@ -12,6 +12,12 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@fontsource/chakra-petch": "^5.3.1",
+    "@fontsource/dm-sans": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/oswald": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@google/genai": "^3.7.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/three": "^0.187.0",

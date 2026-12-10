@@ -5,6 +5,8 @@ import './index.css';
 
 const surface = new URLSearchParams(window.location.search).get('surface');
 
+if (surface) document.documentElement.dataset.surface = surface;
+
 // The always-on-top tab window must be fully transparent — clear any
 // page background before first paint.
 if (surface === 'handle') {

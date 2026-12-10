@@ -135,7 +135,9 @@ describe('kintoAIBridge — AI Infomatic Parser & Dynamic Sync', () => {
 
     const pinned = ['camera', 'messages', 'chrome', 'music'];
     const sats = resolveContextSatellites(pinned, INSTALLED_APPS, getActiveStarDustCount(next), next.priorityItems);
-    assert.equal(sats.length, 3);
+    // An empty brief plus one incoming item yields exactly one satellite.
+    assert.equal(store.priorityItems.length, 0);
+    assert.equal(sats.length, 1);
     assert.equal(sats[0].actionPill, 'Join Product Review');
     for (const sat of sats) {
       assert.ok(!pinned.includes(sat.app.id), `Satellite ${sat.app.id} must not duplicate a pinned anchor`);

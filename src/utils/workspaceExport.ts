@@ -14,6 +14,8 @@ export interface WorkspaceExportFile {
 const EXCLUDED_DIRS = new Set([
   'node_modules',
   'dist',
+  'dist-android',
+  'build',
   '.git',
   '.aistudio',
   '.playwright-cli',
@@ -90,6 +92,7 @@ export function collectWorkspaceExportFiles(workspaceRoot: string): WorkspaceExp
       const relPosix = relNative.split(path.sep).join('/');
 
       if (entry.isDirectory()) {
+        if (relPosix === 'app/src/main/assets/www') continue;
         if (EXCLUDED_DIRS.has(entry.name) || entry.name.startsWith('.')) {
           continue;
         }
@@ -97,7 +100,7 @@ export function collectWorkspaceExportFiles(workspaceRoot: string): WorkspaceExp
         continue;
       }
 
-      if (!entry.isFile()) continue;
+      if (!entry.isFile() || ['local.properties', 'keystore.properties'].includes(entry.name)) continue;
 
       // Reject hidden files unless explicitly allowlisted (.env.example, .gitignore)
       if (entry.name.startsWith('.') && !ALLOWED_HIDDEN_FILES.has(entry.name)) {

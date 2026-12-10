@@ -7,10 +7,13 @@
          backdrop, never a white flash. Overlay surfaces (the Arc and
          its tab) stay transparent so the app behind them shows. */
       html { background: #07090d; }
-      html[data-surface] { background: transparent; }
+      html[data-surface], html[data-native], html[data-native] body,
+      html[data-native] #root, html[data-native] [data-testid="arc-app-root"],
+      html[data-native] [data-testid="android-phone-stage"] { background: transparent !important; }
     </style>
     <script>
       (function () {
+        if (window.KintoNative) document.documentElement.setAttribute('data-native', '');
         var s = new URLSearchParams(location.search).get('surface');
         if (s) document.documentElement.setAttribute('data-surface', s);
       })();
