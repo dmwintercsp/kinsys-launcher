@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -81,10 +83,28 @@ fun SudokuCleanScreen(onClose: () -> Unit) {
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(14.dp))
+                .background(Color(0xFF1E242B))
+                .padding(1.5.dp)
         ) {
             for (row in 0 until 9) {
+                if (row > 0) {
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(if (row % 3 == 0) 1.5.dp else 0.5.dp)
+                            .background(if (row % 3 == 0) Color(0xFF1E242B) else Color(0xFFD7DEE8))
+                    )
+                }
                 Row(modifier = Modifier.weight(1f)) {
                     for (col in 0 until 9) {
+                        if (col > 0) {
+                            Spacer(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .width(if (col % 3 == 0) 1.5.dp else 0.5.dp)
+                                    .background(if (col % 3 == 0) Color(0xFF1E242B) else Color(0xFFD7DEE8))
+                            )
+                        }
                         val idx = row * 9 + col
                         val v = values[idx]
                         val isSelected = selectedCell == idx

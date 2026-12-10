@@ -12,14 +12,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -184,7 +188,7 @@ private fun KintoLauncherRoot() {
             .fillMaxSize()
             .onSizeChanged { stageSize = it }
     ) {
-        // 1. Foldable-Aware Kinto AURA Orb Home Screen (100% real data)
+        // 1. Foldable-Aware Kinto AURA Orb Home Screen (100% real data, AI Studio visual parity)
         AuraOrbHome(
             clockText = clockText,
             dateText = dateText,
@@ -199,24 +203,32 @@ private fun KintoLauncherRoot() {
             onLaunchApp = ::launchAndTrack,
             onOpenAuraItem = ::openAuraItem,
             onDismissAuraItem = { AuraContextIndexer.dismissPriorityItem(it) },
+            onToggleProShield = { pro ->
+                AuraContextIndexer.updateAiConfig(
+                    context,
+                    auraSnapshot.aiConfig.copy(proDeepShieldEnabled = pro)
+                )
+            },
             onGrantNotificationAccess = { AuraContextIndexer.openNotificationAccessSettings(context) },
             onOpenCustomize = { settingsOpen = true },
             onOpenSudoku = { sudokuOpen = true },
             onOpenDrawer = { drawerOpen = true }
         )
 
-        // 2. Right Edge Handle Trigger
+        // 2. Right Edge Handle Trigger (Sleek AI Studio frosted translucent pill handle)
         if (showRightEdge) {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .width(26.dp)
-                    .fillMaxHeight(0.42f)
+                    .width(28.dp)
+                    .fillMaxHeight(0.46f)
                     .pointerInput(stageSize) {
                         detectDragGestures(
-                            onDragStart = {
+                            onDragStart = { startOffset ->
+                                val touchY = (stageSize.height * 0.27f + startOffset.y)
+                                    .coerceIn(stageSize.height * 0.30f, stageSize.height * 0.72f)
                                 arcEdge = AnchorEdge.RIGHT
-                                arcAnchor = Offset(stageSize.width.toFloat() - 8f, stageSize.height * 0.54f)
+                                arcAnchor = Offset(stageSize.width.toFloat() - 6f, touchY)
                                 arcOpen = true
                             },
                             onDrag = { _, _ -> }
@@ -224,7 +236,7 @@ private fun KintoLauncherRoot() {
                     }
                     .clickable {
                         arcEdge = AnchorEdge.RIGHT
-                        arcAnchor = Offset(stageSize.width.toFloat() - 8f, stageSize.height * 0.54f)
+                        arcAnchor = Offset(stageSize.width.toFloat() - 6f, stageSize.height * 0.56f)
                         arcOpen = true
                     },
                 contentAlignment = Alignment.CenterEnd
@@ -233,24 +245,36 @@ private fun KintoLauncherRoot() {
                     modifier = Modifier
                         .padding(end = 3.dp)
                         .width(4.dp)
-                        .fillMaxHeight(0.32f)
-                        .background(palette.primary.copy(alpha = 0.85f), RoundedCornerShape(99.dp))
+                        .height(86.dp)
+                        .background(
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.28f),
+                                    palette.primary.copy(alpha = 0.78f),
+                                    Color.White.copy(alpha = 0.28f)
+                                )
+                            ),
+                            shape = RoundedCornerShape(99.dp)
+                        )
+                        .border(0.6.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
                 )
             }
         }
 
-        // 3. Left Edge Handle Trigger
+        // 3. Left Edge Handle Trigger (Sleek AI Studio frosted translucent pill handle)
         if (showLeftEdge) {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .width(26.dp)
-                    .fillMaxHeight(0.42f)
+                    .width(28.dp)
+                    .fillMaxHeight(0.46f)
                     .pointerInput(stageSize) {
                         detectDragGestures(
-                            onDragStart = {
+                            onDragStart = { startOffset ->
+                                val touchY = (stageSize.height * 0.27f + startOffset.y)
+                                    .coerceIn(stageSize.height * 0.30f, stageSize.height * 0.72f)
                                 arcEdge = AnchorEdge.LEFT
-                                arcAnchor = Offset(8f, stageSize.height * 0.54f)
+                                arcAnchor = Offset(6f, touchY)
                                 arcOpen = true
                             },
                             onDrag = { _, _ -> }
@@ -258,7 +282,7 @@ private fun KintoLauncherRoot() {
                     }
                     .clickable {
                         arcEdge = AnchorEdge.LEFT
-                        arcAnchor = Offset(8f, stageSize.height * 0.54f)
+                        arcAnchor = Offset(6f, stageSize.height * 0.56f)
                         arcOpen = true
                     },
                 contentAlignment = Alignment.CenterStart
@@ -267,8 +291,18 @@ private fun KintoLauncherRoot() {
                     modifier = Modifier
                         .padding(start = 3.dp)
                         .width(4.dp)
-                        .fillMaxHeight(0.32f)
-                        .background(palette.primary.copy(alpha = 0.85f), RoundedCornerShape(99.dp))
+                        .height(86.dp)
+                        .background(
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.28f),
+                                    palette.primary.copy(alpha = 0.78f),
+                                    Color.White.copy(alpha = 0.28f)
+                                )
+                            ),
+                            shape = RoundedCornerShape(99.dp)
+                        )
+                        .border(0.6.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
                 )
             }
         }
@@ -278,6 +312,8 @@ private fun KintoLauncherRoot() {
             isOpen = arcOpen,
             edge = arcEdge,
             anchor = arcAnchor,
+            clockText = clockText,
+            dateText = dateText,
             apps = apps,
             recentApps = recentApps,
             skin = skin,

@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -102,6 +103,8 @@ fun ArcEdgeOverlay(
     isOpen: Boolean,
     edge: AnchorEdge,
     anchor: Offset,
+    clockText: String,
+    dateText: String,
     apps: List<LaunchableApp>,
     recentApps: List<LaunchableApp>,
     skin: ArcSkinSpec,
@@ -198,6 +201,14 @@ fun ArcEdgeOverlay(
     val isLosSantos = skin.topology == SliceTopology.WEAPON_WHEEL
     val isStarDust = skin.topology == SliceTopology.FLOATING_NODES
     val isFaceted = skin.topology == SliceTopology.FACETED_BLADES
+    val isSpatial = skin.topology == SliceTopology.SPATIAL_ORBS
+    val isSquircle = skin.topology == SliceTopology.SQUIRCLE_CARDS
+    val isMonolith = skin.topology == SliceTopology.MONOLITH_WHEEL
+    val isChrono = skin.topology == SliceTopology.CHRONO_BEZEL
+    val isPipBoy = skin.topology == SliceTopology.TERMINAL_BEZEL
+    val isSheikah = skin.topology == SliceTopology.SHEIKAH_SLATE
+    val isCyber = skin.topology == SliceTopology.CYBER_CLIPPED
+    val isHolo = skin.topology == SliceTopology.HOLO_PLATES
     val lsTriad = remember { listOf(Color(0xFF3B82F6), Color(0xFF22C55E), Color(0xFFF97316)) }
 
     val rawHudLabel = when (val hit = currentHit) {
@@ -381,6 +392,39 @@ fun ArcEdgeOverlay(
                     end = Offset(size.width - 16f, anchor.y),
                     strokeWidth = 2f
                 )
+            } else if (isPipBoy) {
+                // Authentic CRT horizontal phosphor scanlines
+                val step = 5.dp.toPx()
+                var y = 0f
+                while (y < size.height) {
+                    drawLine(palette.primary.copy(alpha = 0.08f), Offset(0f, y), Offset(size.width, y), 1.2f)
+                    y += step
+                }
+            } else if (isSheikah) {
+                // Concentric Sheikah ancient filigree constellation arcs
+                listOf(metrics.ring1InnerPx - 8f, metrics.ring1OuterPx + 6f, metrics.outerOuterPx + 10f).forEach { r ->
+                    drawCircle(
+                        color = palette.primary.copy(alpha = 0.18f),
+                        radius = r,
+                        center = anchor,
+                        style = Stroke(width = 1.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f))
+                    )
+                }
+            } else if (isChrono && layoutMode == ArcLayoutMode.KINETIC_ORBIT) {
+                // Precision 60-tick watch bezel markings around outer dial
+                val tickBaseR = metrics.ring1OuterPx + 6f
+                for (t in 0 until 60) {
+                    val deg = t * 6f
+                    val major = t % 5 == 0
+                    val p1 = ArcGeometry.pointOnArc(anchor, tickBaseR, deg)
+                    val p2 = ArcGeometry.pointOnArc(anchor, tickBaseR + if (major) 9f else 4.5f, deg)
+                    drawLine(
+                        color = if (major) palette.primary.copy(alpha = 0.52f) else Color.White.copy(alpha = 0.20f),
+                        start = p1,
+                        end = p2,
+                        strokeWidth = if (major) 2f else 1f
+                    )
+                }
             }
 
             // =========================================================================
@@ -392,20 +436,59 @@ fun ArcEdgeOverlay(
                     val arc = ArcGeometry.sliceArc(edge, idx, ringItems.size)
                     val hovered = (currentHit as? PieHitResult.Ring1Slice)?.index == idx
                     val activeAccent = if (isLosSantos) lsTriad[idx % lsTriad.size] else palette.primary
+                    val midR = (metrics.ring1InnerPx + metrics.ring1OuterPx) / 2f
+                    val midDeg = arc.startDeg + arc.sweepDeg / 2f
 
-                    if (isStarDust) {
-                        val midR = (metrics.ring1InnerPx + metrics.ring1OuterPx) / 2f
-                        val pt = ArcGeometry.pointOnArc(anchor, midR + if (hovered) 8f else 0f, arc.startDeg + arc.sweepDeg / 2f)
-                        if (hovered) {
-                            drawCircle(palette.primary.copy(alpha = 0.28f), radius = 34.dp.toPx(), center = pt)
-                            drawCircle(palette.primary, radius = 25.dp.toPx(), center = pt, style = Stroke(2f))
+                    if (isStarDust || isSpatial || isSquircle) {
+                        val pt = ArcGeometry.pointOnArc(anchor, midR + if (hovered) 8f else 0f, midDeg)
+                        if (isSquircle) {
+                            val cardSz = if (hovered) 54.dp.toPx() else 48.dp.toPx()
+                            val cr = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+                            drawRoundRect(
+                                color = if (hovered) palette.primary.copy(alpha = 0.34f) else Color(0xD81E1F22),
+                                topLeft = Offset(pt.x - cardSz / 2f, pt.y - cardSz / 2f),
+                                size = Size(cardSz, cardSz),
+                                cornerRadius = cr
+                            )
+                            drawRoundRect(
+                                color = if (hovered) palette.primary else Color.White.copy(alpha = 0.16f),
+                                topLeft = Offset(pt.x - cardSz / 2f, pt.y - cardSz / 2f),
+                                size = Size(cardSz, cardSz),
+                                cornerRadius = cr,
+                                style = Stroke(width = if (hovered) 2.2f else 1.2f)
+                            )
+                        } else if (isSpatial) {
+                            val orbR = if (hovered) 29.dp.toPx() else 25.dp.toPx()
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = if (hovered) 0.34f else 0.18f),
+                                        Color(0xA8141E30)
+                                    ),
+                                    center = Offset(pt.x - orbR * 0.3f, pt.y - orbR * 0.3f),
+                                    radius = orbR * 1.4f
+                                ),
+                                radius = orbR,
+                                center = pt
+                            )
+                            drawCircle(
+                                color = if (hovered) palette.primary else Color.White.copy(alpha = 0.42f),
+                                radius = orbR,
+                                center = pt,
+                                style = Stroke(width = if (hovered) 2.2f else 1.4f)
+                            )
                         } else {
-                            drawCircle(palette.primary.copy(alpha = 0.09f), radius = 24.dp.toPx(), center = pt)
+                            if (hovered) {
+                                drawCircle(palette.primary.copy(alpha = 0.28f), radius = 34.dp.toPx(), center = pt)
+                                drawCircle(palette.primary, radius = 25.dp.toPx(), center = pt, style = Stroke(2f))
+                            } else {
+                                drawCircle(palette.primary.copy(alpha = 0.10f), radius = 24.dp.toPx(), center = pt)
+                            }
                         }
                     } else {
-                        val gap = if (skin.wedgeGapDeg == 0f || isLosSantos) 0f else skin.wedgeGapDeg
-                        val outR = metrics.ring1OuterPx + if (hovered && !isLosSantos) 8f else 0f
-                        val path = if (isFrostbite || isFaceted) {
+                        val gap = if (skin.wedgeGapDeg == 0f || isLosSantos || isMonolith) 0f else skin.wedgeGapDeg
+                        val outR = metrics.ring1OuterPx + if (hovered && !isLosSantos && !isMonolith) 8f else 0f
+                        val path = if (isFrostbite || isFaceted || isCyber) {
                             ArcGeometry.buildFacetedSectorPath(
                                 anchor = anchor,
                                 innerRadius = metrics.ring1InnerPx,
@@ -413,7 +496,11 @@ fun ArcEdgeOverlay(
                                 startDeg = arc.startDeg,
                                 sweepDeg = arc.sweepDeg,
                                 gapDeg = gap,
-                                slantDeg = if (isFrostbite) 18f else 0f
+                                slantDeg = when {
+                                    isFrostbite -> 18f
+                                    isCyber -> 8f
+                                    else -> 0f
+                                }
                             )
                         } else {
                             ArcGeometry.buildAnnularSectorPath(
@@ -430,20 +517,41 @@ fun ArcEdgeOverlay(
                             isLosSantos -> if (hovered) Color(0xE0262A30) else Color(0xE0101216)
                             isTactical -> if (hovered) palette.primary.copy(alpha = 0.22f) else Color(0xE010140E)
                             isFrostbite -> if (hovered) Color(0x4238BDF8) else Color(0xC708121C)
-                            else -> if (hovered) palette.primary.copy(alpha = 0.26f) else palette.surface.copy(alpha = 0.84f)
+                            isPipBoy -> if (hovered) palette.primary.copy(alpha = 0.30f) else Color(0xE606140B)
+                            isHolo -> if (hovered) palette.primary.copy(alpha = 0.34f) else Color(0xCC1E1008)
+                            isMonolith -> if (hovered) palette.primary.copy(alpha = 0.26f) else Color(0xEB0B0E14)
+                            else -> if (hovered) palette.primary.copy(alpha = 0.28f) else palette.surface.copy(alpha = 0.78f)
                         }
                         val strokeColor = when {
                             isLosSantos -> Color(0xFF0B0D10)
                             hovered -> activeAccent
-                            else -> palette.border.copy(alpha = if (isTactical) 0.28f else 0.36f)
+                            else -> Color.White.copy(alpha = if (isTactical) 0.18f else 0.22f)
                         }
                         val strokePx = if (isLosSantos) 3.5.dp.toPx() else (if (hovered) 2.2f else skin.strokeWidthDp.coerceAtLeast(1f)) * density.density
 
-                        if (hovered && (isTactical || isFrostbite)) {
+                        if (hovered && (isTactical || isFrostbite || isCyber || isHolo)) {
                             drawPath(path, activeAccent.copy(alpha = 0.30f), style = Stroke(width = strokePx + 6f))
                         }
                         drawPath(path, fill)
                         drawPath(path, strokeColor, style = Stroke(width = strokePx))
+
+                        // Glass / Default specular outer highlight rim for AI Studio frosted crystal polish
+                        if (!isLosSantos && !isTactical && !isPipBoy) {
+                            drawArc(
+                                color = if (hovered) palette.auraCore.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.24f),
+                                startAngle = arc.startDeg + gap / 2f,
+                                sweepAngle = (arc.sweepDeg - gap).coerceAtLeast(1f),
+                                useCenter = false,
+                                topLeft = Offset(anchor.x - (outR - 1.5f), anchor.y - (outR - 1.5f)),
+                                size = Size((outR - 1.5f) * 2f, (outR - 1.5f) * 2f),
+                                style = Stroke(width = if (hovered) 2.4f else 1.3f)
+                            )
+                        }
+
+                        // Cyber chromatic glitch double-offset stroke on hover
+                        if (isCyber && hovered) {
+                            drawPath(path, palette.secondary.copy(alpha = 0.72f), style = Stroke(width = 1.6f))
+                        }
 
                         // Tactical Uplink tight inner phosphor core highlight on hover
                         if (isTactical && hovered) {
@@ -457,7 +565,7 @@ fun ArcEdgeOverlay(
                             )
                             drawPath(innerHighlight, Color(0x8CE4F5C8), style = Stroke(width = 1.4f))
                         }
-                        // Los Santos thick 3px glowing outer protagonist rim on hover
+                        // Los Santos thick glowing outer protagonist rim on hover
                         if (isLosSantos && hovered) {
                             val rimR = outR - 2f
                             drawArc(
@@ -746,21 +854,30 @@ fun ArcEdgeOverlay(
         }
 
         // =========================================================================
-        // 5. RING 1 REAL APP ICONS & OUTER ACTION ICONS
+        // 5. RING 1 REAL APP ICONS (CRISP FROSTED BADGES + HOVER LIFT) & OUTER ACTIONS
         // =========================================================================
         val r1Mid = (metrics.ring1InnerPx + metrics.ring1OuterPx) / 2f
         val iconTint = if (skin.monochromeIcons) ColorFilter.tint(Color(0xFFE8E8DC)) else null
         ringItems.forEachIndexed { idx, item ->
+            val hovered = (currentHit as? PieHitResult.Ring1Slice)?.index == idx
             val pt = if (layoutMode == ArcLayoutMode.KINETIC_ORBIT) {
                 val arc = ArcGeometry.sliceArc(edge, idx, ringItems.size)
-                ArcGeometry.pointOnArc(anchor, r1Mid, arc.startDeg + arc.sweepDeg / 2f)
+                ArcGeometry.pointOnArc(anchor, r1Mid + if (hovered) 4f else 0f, arc.startDeg + arc.sweepDeg / 2f)
             } else {
                 spineLayout.innerNodes.getOrNull(idx)?.center ?: anchor
             }
             Box(
                 modifier = Modifier
-                    .offset { IntOffset((pt.x - 18.dp.toPx()).roundToInt(), (pt.y - 18.dp.toPx()).roundToInt()) }
-                    .size(36.dp),
+                    .offset { IntOffset((pt.x - 19.dp.toPx()).roundToInt(), (pt.y - 19.dp.toPx()).roundToInt()) }
+                    .size(38.dp)
+                    .scale(if (hovered) 1.14f else 1f)
+                    .clip(CircleShape)
+                    .background(if (hovered) palette.primary.copy(alpha = 0.22f) else Color(0x52090D16))
+                    .border(
+                        width = if (hovered) 1.4.dp else 0.8.dp,
+                        color = if (hovered) palette.primary else Color.White.copy(alpha = 0.16f),
+                        shape = CircleShape
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 when (item) {
@@ -770,10 +887,10 @@ fun ArcEdgeOverlay(
                                 bitmap = item.app.icon,
                                 contentDescription = item.app.label,
                                 colorFilter = iconTint,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         } else {
-                            Text(item.app.label.take(1), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(item.app.label.take(1), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                     }
                     is ArcRingItem.RecentsFolder -> {
@@ -781,7 +898,7 @@ fun ArcEdgeOverlay(
                             imageVector = Icons.Rounded.History,
                             contentDescription = "Recents",
                             tint = palette.primary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -791,6 +908,7 @@ fun ArcEdgeOverlay(
         if (outerRingEnabled) {
             val outerMid = (metrics.outerInnerPx + metrics.outerOuterPx) / 2f
             outerActions.forEachIndexed { idx, action ->
+                val hovered = (currentHit as? PieHitResult.OuterAction)?.index == idx
                 val pt = if (layoutMode == ArcLayoutMode.KINETIC_ORBIT) {
                     val arc = ArcGeometry.sliceArc(edge, idx, outerActions.size)
                     ArcGeometry.pointOnArc(anchor, outerMid, arc.startDeg + arc.sweepDeg / 2f)
@@ -806,58 +924,124 @@ fun ArcEdgeOverlay(
                 Box(
                     modifier = Modifier
                         .offset { IntOffset((pt.x - 14.dp.toPx()).roundToInt(), (pt.y - 14.dp.toPx()).roundToInt()) }
-                        .size(28.dp),
+                        .size(28.dp)
+                        .scale(if (hovered) 1.16f else 1f),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = action.label,
                         tint = if (action == OuterQuickAction.FLASHLIGHT && torchOn) palette.primary else Color(0xFFE8E8DC),
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
             }
         }
 
-        // Slider Icons (Brightness / Volume)
-        if (slidersEnabled && layoutMode == ArcLayoutMode.CURVED_SPINE) {
-            spineLayout.sliders.forEach { box ->
-                val isB = box.type == CurvedSliderType.BRIGHTNESS
+        // Slider Icons (Brightness / Volume) for BOTH Kinetic Orbit and Curved Spine
+        if (slidersEnabled) {
+            if (layoutMode == ArcLayoutMode.CURVED_SPINE) {
+                spineLayout.sliders.forEach { box ->
+                    val isB = box.type == CurvedSliderType.BRIGHTNESS
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    (box.rect.center.x - 8.dp.toPx()).roundToInt(),
+                                    (box.rect.bottom + 4.dp.toPx()).roundToInt()
+                                )
+                            }
+                            .size(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isB) Icons.Rounded.BrightnessHigh else Icons.Rounded.VolumeUp,
+                            contentDescription = if (isB) "Brightness" else "Volume",
+                            tint = palette.primary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                }
+            } else {
+                val sliderR = (metrics.sliderInnerPx + metrics.sliderOuterPx) / 2f
+                val fanStart = ArcGeometry.fanStartDeg(edge)
+                val brightIconDeg = if (edge == AnchorEdge.LEFT) {
+                    fanStart + 0.02f * ArcGeometry.FAN_SWEEP_DEG - 6f
+                } else {
+                    fanStart + 0.98f * ArcGeometry.FAN_SWEEP_DEG + 6f
+                }
+                val volIconDeg = if (edge == AnchorEdge.LEFT) {
+                    fanStart + 0.98f * ArcGeometry.FAN_SWEEP_DEG + 6f
+                } else {
+                    fanStart + 0.02f * ArcGeometry.FAN_SWEEP_DEG - 6f
+                }
+                val bPt = ArcGeometry.pointOnArc(anchor, sliderR, brightIconDeg)
+                val vPt = ArcGeometry.pointOnArc(anchor, sliderR, volIconDeg)
                 Box(
                     modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                (box.rect.center.x - 8.dp.toPx()).roundToInt(),
-                                (box.rect.bottom + 4.dp.toPx()).roundToInt()
-                            )
-                        }
-                        .size(16.dp),
+                        .offset { IntOffset((bPt.x - 9.dp.toPx()).roundToInt(), (bPt.y - 9.dp.toPx()).roundToInt()) }
+                        .size(18.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (isB) Icons.Rounded.BrightnessHigh else Icons.Rounded.VolumeUp,
-                        contentDescription = if (isB) "Brightness" else "Volume",
+                        imageVector = Icons.Rounded.BrightnessHigh,
+                        contentDescription = "Brightness",
                         tint = palette.primary,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset((vPt.x - 9.dp.toPx()).roundToInt(), (vPt.y - 9.dp.toPx()).roundToInt()) }
+                        .size(18.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.VolumeUp,
+                        contentDescription = "Volume",
+                        tint = palette.secondary,
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
         }
 
-        // Center Hub Close Icon (Kinetic Orbit)
+        // Center Dead-Zone Hub: Live Clock + Short Date (Matches AI Studio's centerContent = 'clock')
         if (layoutMode == ArcLayoutMode.KINETIC_ORBIT) {
-            Box(
+            val shortDate = remember(dateText) { dateText.substringAfter(", ", dateText).take(7) }
+            Column(
                 modifier = Modifier
-                    .offset { IntOffset((anchor.x - 14.dp.toPx()).roundToInt(), (anchor.y - 14.dp.toPx()).roundToInt()) }
-                    .size(28.dp),
-                contentAlignment = Alignment.Center
+                    .offset {
+                        val inwardX = if (edge == AnchorEdge.RIGHT) anchor.x - 20.dp.toPx() else anchor.x + 20.dp.toPx()
+                        IntOffset((inwardX - 24.dp.toPx()).roundToInt(), (anchor.y - 18.dp.toPx()).roundToInt())
+                    }
+                    .size(width = 48.dp, height = 36.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Cancel",
-                    tint = palette.primary,
-                    modifier = Modifier.size(18.dp)
-                )
+                if (currentHit == PieHitResult.DeadZone) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Cancel",
+                        tint = palette.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                } else {
+                    Text(
+                        text = clockText,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = shortDate,
+                        color = palette.primary.copy(alpha = 0.85f),
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
