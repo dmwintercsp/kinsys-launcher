@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pin, Search, Settings, X } from 'lucide-react';
 import type { Handedness, InstalledApp, RingTarget } from '../types/launcher';
 import { extractScrubberLetters, filterAppsByQuery } from '../utils/launcherState';
@@ -25,6 +25,7 @@ export function OneHandAppDrawer({
   onClose,
 }: OneHandAppDrawerProps) {
   const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [activeLetter, setActiveLetter] = useState<string | null>(null);
   const [pinMenuAppId, setPinMenuAppId] = useState<string | null>(null);
   const [pinConfirmation, setPinConfirmation] = useState<string | null>(null);
@@ -33,8 +34,28 @@ export function OneHandAppDrawer({
   const scrubberRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
-  const filteredApps = useMemo(() => filterAppsByQuery(apps, query), [apps, query]);
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const app of apps) counts.set(app.category, (counts.get(app.category) ?? 0) + 1);
+    return [...counts.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [apps]);
+
+  const filteredApps = useMemo(() => {
+    const byQuery = filterAppsByQuery(apps, query);
+    return selectedCategory === 'All'
+      ? byQuery
+      : byQuery.filter((a) => a.category === selectedCategory);
+  }, [apps, query, selectedCategory]);
   const letters = useMemo(() => extractScrubberLetters(filteredApps), [filteredApps]);
+
+  // Bug fix (Michael, 2026-12-07): the list kept its old scroll position
+  // when the search text changed, so matches sat hidden above the
+  // viewport. Any filter change starts the list back at the top.
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [query, selectedCategory]);
   const scrubberOnLeft = handedness === 'left';
 
   const jumpToLetter = (letter: string) => {
@@ -69,8 +90,46 @@ export function OneHandAppDrawer({
     window.setTimeout(() => setPinConfirmation(null), 2200);
   };
 
+  // Exit gestures (Michael): swipe DOWN anywhere on the drawer
+  // (when the list is at its top) leaves back to home, and a flick
+  // UP starting from the very bottom edge of the screen does too.
+  const exitGestureRef = useRef<{
+    pointerId: number;
+    startY: number;
+    listAtTop: boolean;
+    nearBottom: boolean;
+  } | null>(null);
+  const handleDrawerPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    exitGestureRef.current = {
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      listAtTop: (listRef.current?.scrollTop ?? 0) <= 2,
+      nearBottom: e.clientY > rect.bottom - 44,
+    };
+  };
+  const handleDrawerPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const g = exitGestureRef.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    const dy = e.clientY - g.startY;
+    if ((g.listAtTop && dy > 64) || (g.nearBottom && dy < -44)) {
+      exitGestureRef.current = null;
+      triggerTactileFeedback('cancel', hapticsEnabled);
+      onClose();
+    }
+  };
+  const handleDrawerPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (exitGestureRef.current?.pointerId === e.pointerId) {
+      exitGestureRef.current = null;
+    }
+  };
+
   return (
     <div
+      onPointerDown={handleDrawerPointerDown}
+      onPointerMove={handleDrawerPointerMove}
+      onPointerUp={handleDrawerPointerEnd}
+      onPointerCancel={handleDrawerPointerEnd}
       className="absolute inset-0 z-30 flex flex-col bg-[#0A0D14]/94 backdrop-blur-xl text-white"
       role="dialog"
       aria-label="One-Handed App Drawer"
@@ -121,13 +180,20 @@ export function OneHandAppDrawer({
         >
           {filteredApps.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 text-center px-6">
-              <p className="text-sm font-medium text-slate-300">No apps match "{query}"</p>
+              <p className="text-sm font-medium text-slate-300">
+                {query
+                  ? `No apps match "${query}"`
+                  : `No apps in ${selectedCategory} yet`}
+              </p>
               <button
                 type="button"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  setSelectedCategory('All');
+                }}
                 className="mt-3 px-4 py-2 text-xs font-medium rounded-lg bg-white/10 text-white hover:bg-white/15"
               >
-                Clear search
+                Clear filters
               </button>
             </div>
           ) : (
@@ -201,7 +267,7 @@ export function OneHandAppDrawer({
         </div>
 
         {/* Ergonomic Edge A-Z Thumb Scrubber */}
-        {query.trim() === '' && letters.length > 0 && (
+        {query.trim() === '' && selectedCategory === 'All' && letters.length > 0 && (
           <div
             ref={scrubberRef}
             onPointerDown={(e) => {
@@ -250,8 +316,41 @@ export function OneHandAppDrawer({
         )}
       </div>
 
+      {/* Thumb-Zone Category Filter (sits with the search field, where
+          the thumb already lives — never at the top of the screen) */}
+      <div className="px-4 pt-2.5 pb-1 bg-[#0A0D14] border-t border-white/10">
+        <div
+          className="flex gap-1.5 overflow-x-auto sensu-scroll pb-1"
+          role="tablist"
+          aria-label="Filter apps by category"
+        >
+          {[{ name: 'All', count: apps.length }, ...categories].map((cat) => {
+            const active = selectedCategory === cat.name;
+            return (
+              <button
+                key={cat.name}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setSelectedCategory(cat.name);
+                  triggerTactileFeedback('tick', hapticsEnabled);
+                }}
+                className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-medium tabular-nums transition-colors ${
+                  active
+                    ? 'bg-[#D94826] text-white'
+                    : 'bg-white/10 text-slate-300 hover:bg-white/16 hover:text-white'
+                }`}
+              >
+                {cat.name} · {cat.count}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Bottom-Anchored Search Field (Always Inside Thumb Zone) */}
-      <div className="px-4 pt-2 pb-5 border-t border-white/10 bg-[#0A0D14]">
+      <div className="px-4 pt-1 pb-5 bg-[#0A0D14]">
         <label htmlFor="sensu-drawer-search" className="sr-only">
           Search installed apps
         </label>

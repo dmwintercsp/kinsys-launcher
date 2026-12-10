@@ -216,40 +216,56 @@ input[type='range'].sudoku-clean-slider::-webkit-slider-thumb:hover {
 }
 
 .sensu-scrim-enter {
-  animation: sensuScrimFade 220ms ease-out both;
+  animation: sensuScrimFade 420ms ease-out both;
 }
 
 .sensu-bloom-enter {
-  animation: sensuRadialBloom 290ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuRadialBloom 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .sensu-sweep-enter-right {
-  animation: sensuFanSweepRight 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuFanSweepRight 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .sensu-sweep-enter-left {
-  animation: sensuFanSweepLeft 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuFanSweepLeft 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .sensu-spine-enter-right {
-  animation: sensuSpineSlideRight 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuSpineSlideRight 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .sensu-spine-enter-left {
-  animation: sensuSpineSlideLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuSpineSlideLeft 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .sensu-hud-enter {
-  animation: sensuHudDrop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuHudDrop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .sensu-slice-stagger {
-  animation: sensuSlicePop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuSlicePop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sensuCollapseExit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+.sensu-collapse-exit {
+  animation: sensuCollapseExit 380ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  will-change: transform, opacity;
 }
 
 @keyframes vaneDwellRing {

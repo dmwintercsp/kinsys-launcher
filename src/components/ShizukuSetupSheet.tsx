@@ -11,6 +11,14 @@ interface ShizukuSetupSheetProps {
   pendingActionId?: ShizukuActionId | null;
   onConfirmStarted: () => void;
   onClose: () => void;
+  /** KinSys shell: the REAL Shizuku state from the phone. When present,
+   *  the sheet stops pretending: steps reflect detection, buttons do
+   *  the real thing, and the footer verifies instead of trusting. */
+  nativeStatus?: {
+    status: import('../utils/nativeBridge').NativeShizukuStatus;
+    onOpenApp: () => void;
+    onRequestPermission: () => void;
+  } | null;
 }
 
 export function ShizukuSetupSheet({
@@ -18,6 +26,7 @@ export function ShizukuSetupSheet({
   pendingActionId = null,
   onConfirmStarted,
   onClose,
+  nativeStatus = null,
 }: ShizukuSetupSheetProps) {
   const [stepHint, setStepHint] = useState<string | null>(null);
   const [step1Done, setStep1Done] = useState(false);
@@ -26,6 +35,18 @@ export function ShizukuSetupSheet({
   if (!open) return null;
 
   const pendingMeta = pendingActionId ? getShizukuActionMeta(pendingActionId) : null;
+  const ns = nativeStatus?.status ?? null;
+  const s1Done = ns ? ns.installed : step1Done;
+  const s2Done = ns ? ns.binderAlive : step2Done;
+  const nativeStateText = !ns
+    ? null
+    : ns.ready
+      ? 'Shizuku is connected — privileged toggles are live on this phone.'
+      : !ns.installed
+        ? 'Detected on this phone: Shizuku is NOT installed. The privileged toggles stay restricted until it is.'
+        : !ns.binderAlive
+          ? 'Detected on this phone: Shizuku is installed but not running. Open it and start the service.'
+          : 'Detected on this phone: Shizuku is running, but Kinto has not been granted access yet.';
 
   return (
     <div
@@ -84,6 +105,20 @@ export function ShizukuSetupSheet({
             )}
           </p>
 
+          {nativeStateText && (
+            <div
+              className={`px-3 py-2 rounded-lg border text-[11px] leading-snug ${
+                ns?.ready
+                  ? 'bg-emerald-400/12 border-emerald-300/25 text-emerald-200'
+                  : 'bg-amber-400/12 border-amber-300/25 text-amber-200'
+              }`}
+              role="status"
+              data-testid="shizuku-native-status"
+            >
+              {nativeStateText}
+            </div>
+          )}
+
           {/* Action Capability Chips */}
           <div className="flex flex-wrap gap-1.5" data-testid="shizuku-setup-chips">
             {SHIZUKU_SETUP_CHIPS.map((chip) => {
@@ -110,12 +145,12 @@ export function ShizukuSetupSheet({
               <div className="flex items-start gap-2.5 min-w-0">
                 <span
                   className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5 ${
-                    step1Done
+                    s1Done
                       ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-300/40'
                       : 'bg-white/12 text-white'
                   }`}
                 >
-                  {step1Done ? <Check size={11} aria-hidden="true" /> : '1'}
+                  {s1Done ? <Check size={11} aria-hidden="true" /> : '1'}
                 </span>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-white leading-tight">
@@ -130,6 +165,10 @@ export function ShizukuSetupSheet({
                 type="button"
                 data-testid="shizuku-get-btn"
                 onClick={() => {
+                  if (nativeStatus) {
+                    nativeStatus.onOpenApp();
+                    return;
+                  }
                   setStep1Done(true);
                   setStepHint('Shizuku Play Store package (moe.shizuku.privileged.api) ready.');
                 }}
@@ -145,12 +184,12 @@ export function ShizukuSetupSheet({
               <div className="flex items-start gap-2.5 min-w-0">
                 <span
                   className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5 ${
-                    step2Done
+                    s2Done
                       ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-300/40'
                       : 'bg-white/12 text-white'
                   }`}
                 >
-                  {step2Done ? <Check size={11} aria-hidden="true" /> : '2'}
+                  {s2Done ? <Check size={11} aria-hidden="true" /> : '2'}
                 </span>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-white leading-tight">
@@ -165,6 +204,10 @@ export function ShizukuSetupSheet({
                 type="button"
                 data-testid="shizuku-open-btn"
                 onClick={() => {
+                  if (nativeStatus) {
+                    nativeStatus.onOpenApp();
+                    return;
+                  }
                   setStep2Done(true);
                   setStepHint('Opened Shizuku Wireless Debugging service pairing prompt.');
                 }}
@@ -190,7 +233,19 @@ export function ShizukuSetupSheet({
                   </div>
                 </div>
               </div>
-              <ShieldCheck size={15} className="text-sky-300/80 shrink-0 mr-1" aria-hidden="true" />
+              {nativeStatus && ns?.binderAlive && !ns.permissionGranted ? (
+                <button
+                  type="button"
+                  data-testid="shizuku-grant-btn"
+                  onClick={() => nativeStatus.onRequestPermission()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/12 hover:bg-white/20 text-[11px] font-semibold text-white transition-colors whitespace-nowrap shrink-0"
+                >
+                  <ShieldCheck size={11} aria-hidden="true" />
+                  <span>Grant access</span>
+                </button>
+              ) : (
+                <ShieldCheck size={15} className="text-sky-300/80 shrink-0 mr-1" aria-hidden="true" />
+              )}
             </li>
           </ol>
 
@@ -211,12 +266,24 @@ export function ShizukuSetupSheet({
             data-testid="shizuku-confirm-started-btn"
             onClick={() => {
               setStepHint(null);
+              if (nativeStatus && ns?.binderAlive && !ns.permissionGranted && !ns.ready) {
+                nativeStatus.onRequestPermission();
+                return;
+              }
               onConfirmStarted();
             }}
             className="w-full h-10 rounded-xl bg-gradient-to-r from-[#38BDF8] to-[#818CF8] hover:brightness-110 text-[#07111F] text-xs font-bold tracking-wide transition-all flex items-center justify-center gap-1.5 shadow-[0_6px_20px_rgba(56,189,248,0.28)]"
           >
             <Zap size={13} className="fill-[#07111F]" aria-hidden="true" />
-            <span>I&apos;ve started it</span>
+            <span>
+              {nativeStatus
+                ? ns?.ready
+                  ? 'Use it now'
+                  : ns?.binderAlive && !ns.permissionGranted
+                    ? 'Grant access'
+                    : 'Check again'
+                : "I've started it"}
+            </span>
           </button>
         </div>
       </div>

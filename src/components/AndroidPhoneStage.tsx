@@ -27,6 +27,10 @@ import type {
   WallpaperOption,
 } from '../types/launcher';
 import { triggerTactileFeedback } from '../utils/haptics';
+import { isNativeShell, type NativeMediaSession } from '../utils/nativeBridge';
+import { useLocalWeather } from '../utils/weather';
+import { WeatherLayer } from './WeatherLayer';
+import { MediaVisualizer } from './MediaVisualizer';
 import { evaluateEdgeHandleAvailability } from '../utils/launcherState';
 import { computeSpineLayout, hitTestSpine } from '../utils/edgeControlGeometry';
 import {
@@ -126,6 +130,23 @@ interface AndroidPhoneStageProps {
   showMobileSettingsButton?: boolean;
   mobileSettingsOpen?: boolean;
   mobileSettingsOverlay?: React.ReactNode;
+  /** KinSys shell: the REAL media session, if one exists on the phone. */
+  mediaSession?: NativeMediaSession | null;
+  /** KinSys shell: open the exact source of a brief item. */
+  onOpenBriefItem?: (item: import('../utils/auraOrbital').AuraBriefPriorityItem) => void;
+  /** Orb drop on an anchor/satellite: actually act on it. */
+  onAuraDropConfirm?: (target: import('../utils/auraOrbital').AuraDropTarget) => void;
+  /** KinSys shell: real Shizuku state for the setup sheet. */
+  shizukuNativeStatus?: {
+    status: import('../utils/nativeBridge').NativeShizukuStatus;
+    onOpenApp: () => void;
+    onRequestPermission: () => void;
+  } | null;
+  /** True when this stage instance lives in the always-on-top Arc
+   *  overlay: home content stays hidden, only handles + pie render. */
+  arcOverlayMode?: boolean;
+  /** Fired whenever the pie finishes closing (arc overlay collapses). */
+  onPieClosed?: () => void;
 }
 
 const INITIAL_PIE_STATE: PieInteractionState = {
@@ -189,6 +210,12 @@ export function AndroidPhoneStage({
   isParsingIncoming,
   parseError,
   onSimulateIncoming,
+  mediaSession = null,
+  onOpenBriefItem,
+  onAuraDropConfirm,
+  shizukuNativeStatus = null,
+  arcOverlayMode = false,
+  onPieClosed,
   showMobileSettingsButton = false,
   mobileSettingsOpen = false,
   mobileSettingsOverlay,
@@ -378,6 +405,21 @@ export function AndroidPhoneStage({
     return () => ro.disconnect();
   }, []);
 
+  /**
+   * The Arc's anchor: the centre of the edge handle — the position
+   * the user's handleVerticalPct setting names — never the fingertip.
+   * (The drag path used to anchor at the touch point, so the fan
+   * bloomed under the finger, visibly off the handle. Michael,
+   * 2026-12-07: "the action of the arc opening not aligning with
+   * the edge handle.") The clamp only keeps an extreme handle
+   * position's fan usable on stage.
+   */
+  const handleAnchorY = (stageH: number) =>
+    Math.min(
+      stageH * 0.72,
+      Math.max(stageH * 0.32, (stageH * config.handleVerticalPct) / 100)
+    );
+
   const lastHandledFanNonceRef = useRef<number>(fanSignal?.nonce ?? 0);
 
   useEffect(() => {
@@ -389,7 +431,7 @@ export function AndroidPhoneStage({
     onSetAssistantOpen(false);
     resetGestureMachine(false);
     pointerMotionRef.current = null;
-    const anchorY = (stageSize.height * config.handleVerticalPct) / 100;
+    const anchorY = handleAnchorY(stageSize.height);
     const anchorX = fanSignal.edge === 'right' ? stageSize.width : 0;
     triggerTactileFeedback('tick', config.hapticsEnabled);
     setPieState({
@@ -428,11 +470,25 @@ export function AndroidPhoneStage({
 
   const track = MEDIA_TRACKS[runtime.trackIndex % MEDIA_TRACKS.length];
 
+  // KinSys shell: REAL local weather (Open-Meteo via the shell's coarse
+  // location). Null outside the shell or when unavailable — the header
+  // then shows no weather segment rather than a canned city.
+  const weather = useLocalWeather(config.weatherEnabled);
+  const weatherPrefix = !isNativeShell()
+    ? 'Kyoto 14° · '
+    : weather
+      ? `${weather.label} ${Math.round(weather.tempF)}° · `
+      : '';
+
+  const pieClosedAtRef = useRef(0);
+
   const closePie = (haptic: 'cancel' | 'confirm' | 'none' = 'cancel') => {
+    pieClosedAtRef.current = performance.now();
     resetGestureMachine(false);
     pointerMotionRef.current = null;
     if (haptic !== 'none') triggerTactileFeedback(haptic, config.hapticsEnabled);
     setPieState(INITIAL_PIE_STATE);
+    onPieClosed?.();
   };
 
   const executeQuickAction = (app: InstalledApp, action: VaneAppQuickAction) => {
@@ -1252,15 +1308,10 @@ export function AndroidPhoneStage({
     }
   };
 
-  const openStickyFan = (edge: AnchorEdge, clientY?: number) => {
+  const openStickyFan = (edge: AnchorEdge) => {
     resetGestureMachine(false);
     pointerMotionRef.current = null;
-    const rect = stageRef.current?.getBoundingClientRect();
-    const rawY =
-      clientY !== undefined && rect
-        ? clientY - rect.top
-        : (stageSize.height * config.handleVerticalPct) / 100;
-    const clampedY = Math.min(stageSize.height * 0.78, Math.max(stageSize.height * 0.36, rawY));
+    const clampedY = handleAnchorY(stageSize.height);
     const anchorX = edge === 'right' ? stageSize.width : 0;
 
     triggerTactileFeedback('tick', config.hapticsEnabled);
@@ -1287,12 +1338,15 @@ export function AndroidPhoneStage({
 
   const handleEdgePointerDown = (e: React.PointerEvent<HTMLButtonElement>, edge: AnchorEdge) => {
     e.stopPropagation();
+    if (performance.now() - pieClosedAtRef.current < 400) return;
     const stageEl = stageRef.current;
     if (!stageEl) return;
     const rect = stageEl.getBoundingClientRect();
     const localX = e.clientX - rect.left;
     const localY = e.clientY - rect.top;
-    const clampedY = Math.min(rect.height * 0.78, Math.max(rect.height * 0.36, localY));
+    // The fan blooms out of the HANDLE — its centre is the anchor,
+    // wherever on the tab the finger happened to land.
+    const clampedY = handleAnchorY(rect.height);
 
     try {
       stageEl.setPointerCapture(e.pointerId);
@@ -1563,7 +1617,20 @@ export function AndroidPhoneStage({
   };
 
   const handleStageSwipeStart = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (pieState.isOpen || drawerOpen || activeApp || runtime.screenLocked || practiceMode) return;
+    // Drawer opens on swipe-up ONLY from the bare home surface —
+    // never over the pie, the settings sheet, the brief, an open app,
+    // the drawer itself, the lock screen or practice mode.
+    if (
+      pieState.isOpen ||
+      drawerOpen ||
+      activeApp ||
+      runtime.screenLocked ||
+      practiceMode ||
+      mobileSettingsOpen ||
+      runtime.assistantOpen ||
+      performance.now() - pieClosedAtRef.current < 400
+    )
+      return;
     dragRef.current = {
       mode: 'swipe-up',
       pointerId: e.pointerId,
@@ -1633,6 +1700,7 @@ export function AndroidPhoneStage({
   });
   const handlesVisible = edgeAvailability.available;
   const homeScreenVisible =
+    !arcOverlayMode &&
     !pieState.isOpen &&
     !drawerOpen &&
     !activeApp &&
@@ -1753,6 +1821,16 @@ export function AndroidPhoneStage({
         </div>
       </div>
 
+      {/* Live weather layer — real conditions over the wallpaper,
+          under the home content (shell only) */}
+      {isNativeShell() && weather && config.weatherEnabled && homeScreenVisible && (
+        <WeatherLayer
+          weather={weather}
+          style={config.weatherStyle}
+          intensity={config.weatherIntensity}
+        />
+      )}
+
       {/* Practice Sandbox Layer OR Ambient Launcher Home Screen */}
       {practiceMode ? (
         <div
@@ -1825,32 +1903,47 @@ export function AndroidPhoneStage({
           </div>
           <div className="mt-1.5 text-sm font-medium text-white/85">{dateString}</div>
           <div className="mt-1 text-xs text-white/60 tabular-nums">
-            Kyoto 14° · Brightness {Math.round(runtime.brightness * 100)}% · Volume{' '}
+            {weatherPrefix}Brightness {Math.round(runtime.brightness * 100)}% · Volume{' '}
             {Math.round(runtime.volume * 100)}%
           </div>
 
-          {/* Live Now Playing Strip */}
-          <div className="mt-5 flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-black/35 backdrop-blur-md border border-white/12">
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-white truncate">{track.title}</div>
-              <div className="text-[11px] text-white/65 truncate">{track.artist}</div>
+          {/* Media slot — KinSys shell: REAL media sessions only. No
+              session, no slot at all (Michael, 2026-12-07); a live
+              session renders the Trap Nation-style visualizer with the
+              controls folded in, not a card. Outside the shell the
+              authored strip stays for the design preview. */}
+          {isNativeShell() ? (
+            mediaSession ? (
+              <MediaVisualizer
+                session={mediaSession}
+                onTogglePlay={onTogglePlay}
+                onNextTrack={onNextTrack}
+                onPrevTrack={onPrevTrack}
+              />
+            ) : null
+          ) : (
+            <div className="mt-5 flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-black/35 backdrop-blur-md border border-white/12">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-white truncate">{track.title}</div>
+                <div className="text-[11px] text-white/65 truncate">{track.artist}</div>
+              </div>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTogglePlay();
+                }}
+                aria-label={runtime.isPlaying ? 'Pause playback' : 'Resume playback'}
+                className="w-10 h-10 rounded-full bg-white/14 hover:bg-white/24 flex items-center justify-center shrink-0 transition-colors"
+              >
+                {runtime.isPlaying ? (
+                  <Pause size={15} aria-hidden="true" />
+                ) : (
+                  <Play size={15} aria-hidden="true" />
+                )}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onTogglePlay();
-              }}
-              aria-label={runtime.isPlaying ? 'Pause playback' : 'Resume playback'}
-              className="w-10 h-10 rounded-full bg-white/14 hover:bg-white/24 flex items-center justify-center shrink-0 transition-colors"
-            >
-              {runtime.isPlaying ? (
-                <Pause size={15} aria-hidden="true" />
-              ) : (
-                <Play size={15} aria-hidden="true" />
-              )}
-            </button>
-          </div>
+          )}
 
           {/* Native Built-in Focus Module: Sudoku */}
           {(() => {
@@ -1897,8 +1990,16 @@ export function AndroidPhoneStage({
             briefOpen={runtime.assistantOpen}
             onSetBriefOpen={onSetAssistantOpen}
             onLaunchApp={onLaunchApp}
+            onOpenBriefItem={onOpenBriefItem}
             onConfirmAuraAction={(target) => {
-              showToast(`${target.actionPill} · ${target.app.label}`);
+              // A drop must DO something: open the satellite's exact
+              // notification, or launch the target app. (It used to
+              // only toast — Michael: "does nothing".)
+              if (onAuraDropConfirm) {
+                onAuraDropConfirm(target);
+              } else {
+                showToast(`${target.actionPill} · ${target.app.label}`);
+              }
             }}
             onBriefNotice={showToast}
             shieldTier={shieldTier}
@@ -2154,6 +2255,7 @@ export function AndroidPhoneStage({
         pendingActionId={pendingShizukuActionId}
         onConfirmStarted={onConfirmShizukuStarted}
         onClose={onCloseShizukuSetup}
+        nativeStatus={shizukuNativeStatus}
       />
 
       {/* Screenshot Shutter Flash & System Toast */}

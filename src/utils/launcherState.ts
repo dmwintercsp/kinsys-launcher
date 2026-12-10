@@ -314,7 +314,21 @@ export function sanitizeStoredConfig(raw: unknown): LauncherConfig {
       typeof obj.wallpaperId === 'string' && obj.wallpaperId.length > 0
         ? obj.wallpaperId
         : DEFAULT_LAUNCHER_CONFIG.wallpaperId,
-    pieScale: clampNum(obj.pieScale, 0.85, 1.2, DEFAULT_LAUNCHER_CONFIG.pieScale),
+    pieScale: clampNum(obj.pieScale, 0.85, 1.55, DEFAULT_LAUNCHER_CONFIG.pieScale),
+    weatherEnabled:
+      typeof obj.weatherEnabled === 'boolean'
+        ? obj.weatherEnabled
+        : DEFAULT_LAUNCHER_CONFIG.weatherEnabled,
+    weatherStyle:
+      obj.weatherStyle === 'ambient' || obj.weatherStyle === 'contained'
+        ? obj.weatherStyle
+        : DEFAULT_LAUNCHER_CONFIG.weatherStyle,
+    weatherIntensity: clampNum(
+      obj.weatherIntensity,
+      0,
+      1,
+      DEFAULT_LAUNCHER_CONFIG.weatherIntensity
+    ),
     deadZonePx: clampNum(obj.deadZonePx, 34, 62, DEFAULT_LAUNCHER_CONFIG.deadZonePx),
     cornerRadiusPx: clampNum(obj.cornerRadiusPx, 6, 20, DEFAULT_LAUNCHER_CONFIG.cornerRadiusPx),
     dimOpacityPct: clampNum(obj.dimOpacityPct, 10, 70, DEFAULT_LAUNCHER_CONFIG.dimOpacityPct),

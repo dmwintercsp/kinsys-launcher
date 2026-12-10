@@ -26,6 +26,10 @@ export interface AuraContextSatellite {
   /** Idle particle orbit radius in px */
   orbitRadiusPx: number;
   actionPill: string;
+  /** When this satellite mirrors a live classified notification, the
+   *  retained-notification link so a drop can open the exact item. */
+  notificationId?: string;
+  sourcePackage?: string;
 }
 
 export interface AuraDropTarget {
@@ -37,6 +41,9 @@ export interface AuraDropTarget {
   x: number;
   y: number;
   actionPill: string;
+  /** Live-notification link for satellite targets (see satellite). */
+  notificationId?: string;
+  sourcePackage?: string;
 }
 
 export interface MagneticSnapResult {
@@ -66,6 +73,10 @@ export interface AuraBriefPriorityItem {
   priorityScore?: number;
   classification?: string;
   actionLabel?: string;
+  /** KinSys shell: the notification this item came from, so a tap can
+   *  reopen the exact conversation/event via its retained intent. */
+  notificationId?: string;
+  sourcePackage?: string;
 }
 
 export interface AuraBriefSummary {
@@ -316,6 +327,8 @@ export function resolveContextSatellites(
       orbitPhaseDeg: slot.orbitPhaseDeg,
       orbitRadiusPx: slot.orbitRadiusPx,
       actionPill: liveItem?.actionLabel || slot.actionPill,
+      notificationId: liveItem?.notificationId,
+      sourcePackage: liveItem?.sourcePackage,
     });
   }
 
@@ -349,6 +362,8 @@ export function buildAuraDropTargets(
       x: s.x,
       y: s.y,
       actionPill: s.actionPill,
+      notificationId: s.notificationId,
+      sourcePackage: s.sourcePackage,
     })),
   ];
 }

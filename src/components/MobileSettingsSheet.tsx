@@ -381,6 +381,113 @@ export function MobileSettingsSheet({
                 </div>
               </section>
 
+              {/* Group: Arc Size (KinSys 1.4.0 — range widened to 150%
+                  and moved here, into the sheet people actually use) */}
+              <section className="space-y-2" data-testid="mobile-arc-size-section">
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    Arc Size
+                  </span>
+                </div>
+                <div className="rounded-2xl bg-white/[0.04] border border-white/8 p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-slate-200">Pie Size</span>
+                    <span className="text-[11px] text-slate-400 tabular-nums">
+                      {Math.round(config.pieScale * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={85}
+                    max={150}
+                    value={Math.round(config.pieScale * 100)}
+                    onChange={(e) =>
+                      onUpdateConfig({ pieScale: Number(e.target.value) / 100 })
+                    }
+                    className="w-full sensu-range"
+                    aria-label="Pie size"
+                  />
+                  <p className="text-[10.5px] text-slate-400 leading-snug">
+                    Up to 150% — Sensu&apos;s reach, and past it.
+                  </p>
+                </div>
+              </section>
+
+              {/* Group: Weather (KinSys 1.4.0 — real local weather, made
+                  visible; the user owns its look from here) */}
+              <section className="space-y-2" data-testid="mobile-weather-section">
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    Weather
+                  </span>
+                  <button
+                    type="button"
+                    aria-pressed={config.weatherEnabled}
+                    onClick={() => onUpdateConfig({ weatherEnabled: !config.weatherEnabled })}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                      config.weatherEnabled
+                        ? 'bg-white text-[#111827]'
+                        : 'bg-white/[0.07] text-slate-300'
+                    }`}
+                  >
+                    {config.weatherEnabled ? 'On' : 'Off'}
+                  </button>
+                </div>
+                {config.weatherEnabled && (
+                  <div className="rounded-2xl bg-white/[0.04] border border-white/8 p-3 space-y-3">
+                    <div className="space-y-2">
+                      <div className="text-xs font-medium text-slate-200">Look</div>
+                      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/[0.05]">
+                        {(
+                          [
+                            { id: 'contained', label: 'Around the clock' },
+                            { id: 'ambient', label: 'Full screen' },
+                          ] as const
+                        ).map((opt) => {
+                          const active = config.weatherStyle === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => onUpdateConfig({ weatherStyle: opt.id })}
+                              className={`min-h-[34px] text-[11px] font-semibold rounded-lg transition-colors ${
+                                active ? 'bg-white text-[#111827]' : 'text-slate-300'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-200">Intensity</span>
+                        <span className="text-[11px] text-slate-400 tabular-nums">
+                          {Math.round(config.weatherIntensity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={10}
+                        max={100}
+                        value={Math.round(config.weatherIntensity * 100)}
+                        onChange={(e) =>
+                          onUpdateConfig({ weatherIntensity: Number(e.target.value) / 100 })
+                        }
+                        className="w-full sensu-range"
+                        aria-label="Weather intensity"
+                      />
+                    </div>
+                    <p className="text-[10.5px] text-slate-400 leading-snug">
+                      Live conditions for where you are — rain, snow, sun and
+                      storms rendered over your wallpaper.
+                    </p>
+                  </div>
+                )}
+              </section>
+
               {/* Group 2: Arc Skin (Core 6 + Games 7 + Apps 2) */}
               <section className="space-y-2" data-testid="mobile-arc-skins-section">
                 <div className="flex items-center justify-between gap-2 px-1">

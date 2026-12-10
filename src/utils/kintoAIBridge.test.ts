@@ -16,13 +16,13 @@ import {
 import { resolveInnerSliceToPieSlice } from './slicesArchitect';
 
 describe('kintoAIBridge — AI Infomatic Parser & Dynamic Sync', () => {
-  it('initializes with 5 baseline silenced items and 2 active priority items (N=2 star-dust)', () => {
+  it('initializes EMPTY — real items only, no seeded demo content (1.4.0)', () => {
     const store = createInitialInfomaticStore();
-    assert.equal(store.silencedDigest.length, 5);
-    assert.equal(store.priorityItems.length, 2);
-    assert.equal(getActiveStarDustCount(store), 2);
+    assert.equal(store.silencedDigest.length, 0);
+    assert.equal(store.priorityItems.length, 0);
+    assert.equal(getActiveStarDustCount(store), 0);
     const brief = buildLiveAuraBriefSummary(store, 'free');
-    assert.match(brief.shieldBadgeText, /5 political & promo texts silenced today/);
+    assert.match(brief.shieldBadgeText, /0 political & promo texts silenced today/);
   });
 
   it('classifies SHIELDED political/promo spam by incrementing silenced count without polluting priority items or star-dust', () => {
@@ -49,12 +49,12 @@ describe('kintoAIBridge — AI Infomatic Parser & Dynamic Sync', () => {
       shieldTier: 'free',
     });
 
-    assert.equal(next.silencedDigest.length, 6);
+    assert.equal(next.silencedDigest.length, 1);
     assert.equal(next.silencedDigest[0].category, 'Political');
-    assert.equal(next.priorityItems.length, 2, 'Shielded spam must NEVER enter priorityItems');
-    assert.equal(getActiveStarDustCount(next), 2, 'Shielded spam must NEVER add star-dust specks');
+    assert.equal(next.priorityItems.length, 0, 'Shielded spam must NEVER enter priorityItems');
+    assert.equal(getActiveStarDustCount(next), 0, 'Shielded spam must NEVER add star-dust specks');
     const brief = buildLiveAuraBriefSummary(next, 'free');
-    assert.match(brief.shieldBadgeText, /6 political & promo texts silenced today/);
+    assert.match(brief.shieldBadgeText, /1 political & promo text silenced today/);
   });
 
   it('surfaces legitimate urgent items, ranks highest priority #1, grows star-dust N, and syncs Vane Smart Slice', () => {
@@ -81,8 +81,8 @@ describe('kintoAIBridge — AI Infomatic Parser & Dynamic Sync', () => {
       shieldTier: 'free',
     });
 
-    assert.equal(next.priorityItems.length, 3);
-    assert.equal(getActiveStarDustCount(next), 3);
+    assert.equal(next.priorityItems.length, 1);
+    assert.equal(getActiveStarDustCount(next), 1);
     assert.equal(getTopPriorityItem(next)?.actionLabel, 'Reply to Krissy');
 
     // Sync check: Vane ✨ AURA Smart Slice reflects #1 highest-priority parsed action

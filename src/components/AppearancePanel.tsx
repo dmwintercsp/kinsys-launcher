@@ -2373,7 +2373,7 @@ export function AppearancePanel({
                     id="pie-scale-slider"
                     type="range"
                     min={85}
-                    max={118}
+                    max={150}
                     value={Math.round(config.pieScale * 100)}
                     onChange={(e) => onUpdateConfig({ pieScale: Number(e.target.value) / 100 })}
                     className="w-full sensu-range"

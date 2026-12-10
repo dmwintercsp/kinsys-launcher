@@ -20,6 +20,7 @@ import {
   findMagneticSnapTarget,
   resolveContextSatellites,
   resolvePinnedAnchors,
+  type AuraBriefPriorityItem,
 } from '../utils/auraOrbital';
 import {
   type KintoInfomaticStore,
@@ -46,6 +47,9 @@ interface AuraHomeClusterProps {
   infomaticStore: KintoInfomaticStore;
   onToggleCleanedOutreach: () => void;
   activeContextCount?: number;
+  /** KinSys shell: open the exact conversation/event a brief item came
+   *  from. When provided it replaces the launch-the-app fallback. */
+  onOpenBriefItem?: (item: AuraBriefPriorityItem) => void;
 }
 
 function readEffectiveContextCount(storeCount: number, propCount?: number): number {
@@ -77,6 +81,7 @@ export function AuraHomeCluster({
   infomaticStore,
   onToggleCleanedOutreach,
   activeContextCount,
+  onOpenBriefItem,
 }: AuraHomeClusterProps) {
   const [digestOpen, setDigestOpen] = useState(false);
   const [isHolding, setIsHolding] = useState(false);
@@ -956,6 +961,10 @@ export function AuraHomeCluster({
                           onClick={() => {
                             onSetBriefOpen(false);
                             triggerTactileFeedback('confirm', config.hapticsEnabled);
+                            if (onOpenBriefItem) {
+                              onOpenBriefItem(item);
+                              return;
+                            }
                             onBriefNotice?.(item.actionToast);
                             if (targetApp) {
                               onLaunchApp(targetApp);

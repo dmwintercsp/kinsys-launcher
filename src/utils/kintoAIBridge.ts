@@ -1,5 +1,10 @@
 import type { InstalledApp } from '../types/launcher.ts';
 import {
+  isNativeShell,
+  nativeAiGenerate,
+  nativeGetAiStatus,
+} from './nativeBridge.ts';
+import {
   type AuraBriefPriorityItem,
   type AuraBriefSummary,
   type AuraSilencedTextItem,
@@ -267,30 +272,15 @@ export function sanitizeParsedGeminiPayload(
 }
 
 /**
- * Seeds the live Kinto Infomatic store with 2 initial right-now items (so AURA starts with
- * N=2 highlighted star-dust particles and visibly scales up to 3 as new urgent signals arrive)
- * plus the 5 baseline silenced spam/promo items.
+ * The live Kinto Infomatic store starts EMPTY (KinSys 1.4.0, Michael's
+ * call): the brief shows real items classified from this phone's own
+ * notifications only — no seeded demo content, even if that means the
+ * brief starts out clear.
  */
 export function createInitialInfomaticStore(): KintoInfomaticStore {
-  const baseline = getAuraBriefSummary('free', false);
-  const seededPriority: AuraBriefPriorityItem[] = [
-    {
-      ...baseline.priorityItems[0],
-      priorityScore: 76,
-      classification: 'UPCOMING_EVENT',
-      actionLabel: 'Join Design Sync',
-    },
-    {
-      ...baseline.priorityItems[1],
-      priorityScore: 68,
-      classification: 'DELIVERY',
-      actionLabel: 'Track Package',
-    },
-  ];
-
   return {
-    priorityItems: seededPriority,
-    silencedDigest: baseline.silencedDigest.map((entry) => ({ ...entry })),
+    priorityItems: [],
+    silencedDigest: [],
     cleanedOutreach: false,
     lastFeedback: null,
   };
@@ -313,6 +303,8 @@ export function applyParsedIncomingItem(
     shieldTier: ShieldTier;
     id?: string;
     model?: string;
+    notificationId?: string;
+    sourcePackage?: string;
   }
 ): KintoInfomaticStore {
   const id = meta.id ?? `kinto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -353,6 +345,13 @@ export function applyParsedIncomingItem(
     };
   }
 
+  // Quality gate: a parse whose own headline admits it couldn't
+  // classify the content ("Unknown Notification", "Unclassified…")
+  // is noise, not a priority item — never surface it in the brief.
+  if (/unknown|unclassified/i.test(parsed.headline)) {
+    return store;
+  }
+
   const newPriorityItem: AuraBriefPriorityItem = {
     id,
     appId: parsed.appId,
@@ -365,6 +364,8 @@ export function applyParsedIncomingItem(
     priorityScore: parsed.priorityScore,
     classification: parsed.classification,
     actionLabel: parsed.actionLabel,
+    notificationId: meta.notificationId,
+    sourcePackage: meta.sourcePackage,
   };
 
   // Place the newly parsed item ahead of older ties, then sort descending by priorityScore
@@ -453,8 +454,106 @@ export interface ParseIncomingApiResponse {
 }
 
 /**
- * Calls the server-side Express Gemini endpoint (`/api/kinto/parse-incoming`) so
- * `GEMINI_API_KEY` never touches browser code. Propagates real errors transparently.
+ * The parser system instruction — the same one the AI Studio dev server
+ * used, kept with the client so the on-device model classifies exactly
+ * the way the app was designed to.
+ */
+function buildParserSystemInstruction(shieldTier: ShieldTier): string {
+  const tierRule =
+    shieldTier === 'pro'
+      ? `ACTIVE TIER: PRO (AI Deep Shield ENABLED).
+- Classify ALL political fundraising blasts ("Reply STOP", PAC donation matches, campaign alerts), retail/carrier promo spam, AND subtle human-sounding unsolicited cold outreach (such as real-estate all-cash home offers, unsolicited recruiter pitches, B2B sales outreach, or loan offers even WITHOUT "STOP" keywords) as classification="SHIELDED".
+- Use shieldCategory="Cold Outreach" for subtle human-sounding solicitation like real-estate cash buyers or B2B/recruiter cold outreach.`
+      : `ACTIVE TIER: FREE (Standard Political & Promo Shield).
+- Classify obvious political fundraising blasts ("Reply STOP", PAC donation matches, campaign alerts) and explicit commercial promo spam (flash sales, short-code promo links, coupon blasts) as classification="SHIELDED" with shieldCategory="Political" or "Promo".
+- Do NOT shield subtle human-sounding cold outreach that lacks "STOP" or obvious coupon/promo markers (such as a conversational real-estate cash-offer text from an individual name); let it pass through as classification="URGENT_REPLY" with a low priorityScore (35-48) and mention in reason that Pro Deep Shield filters cold outreach.`;
+
+  return `You are Kinto AURA's on-device Infomatic Parser Engine for an Android launcher.
+Classify incoming SMS/RCS texts, app notifications, calendar alerts, and clipboard snippets into structured JSON so AURA and Vane react instantaneously.
+
+${tierRule}
+
+RIGHT-NOW PRIORITIZATION RULES:
+- URGENT_REPLY: Real human texts/messages needing a reply (e.g., airport pickup, friend checking in, colleague question). Score 88-98 if time-sensitive. appId="messages" (or "slack"/"phone").
+- UPCOMING_EVENT: Imminent meetings, calendar alerts, flights, appointments. Score 90-99 if starting within 30 minutes. appId="calendar".
+- DELIVERY: Package arrivals, courier updates, food/parcel tracking. Score 72-86. appId="mail" (or "maps").
+- CLIPBOARD_ACTION: Copied addresses, verification codes, URLs, tracking numbers, receipts, or notes to save. Score 64-80. appId="notes" (or "maps"/"chrome").
+- actionLabel MUST be a crisp 2-to-3 word action phrase (prefer 3 words like "Reply to Krissy", "Join Product Review", "Track FedEx Package", "Save Copied Address"). Never exceed 3 words.
+- Return ONLY valid JSON matching the schema.`;
+}
+
+const PARSER_JSON_SHAPE = `{
+  "classification": "SHIELDED" | "URGENT_REPLY" | "UPCOMING_EVENT" | "DELIVERY" | "CLIPBOARD_ACTION",
+  "shieldCategory": "Political" | "Promo" | "Cold Outreach" | "None",
+  "priorityScore": <integer 1-100>,
+  "actionLabel": "<2-3 word action phrase>",
+  "headline": "<compact headline under 44 characters>",
+  "summary": "<one crisp line under 90 characters>",
+  "emoji": "<one fitting emoji>",
+  "appId": "messages" | "calendar" | "mail" | "notes" | "maps" | "chrome" | "slack" | "phone" | "files" | "wallet",
+  "sender": "<sender name>",
+  "timeLabel": "Just now",
+  "reason": "<short reason for the classification>"
+}`;
+
+/**
+ * On-device path (KinSys shell): runs the parser prompt on Gemini Nano
+ * through the KintoNative bridge. No server, no API key, nothing leaves
+ * the phone. Throws honest, specific errors when the model is not ready.
+ */
+async function parseIncomingOnDevice(
+  input: KintoIncomingInput,
+  trimmed: string
+): Promise<ParseIncomingApiResponse> {
+  const status = nativeGetAiStatus();
+  if (!status || status.status === 'unavailable') {
+    throw new Error('On-device AI is not available on this phone.');
+  }
+  if (status.status === 'downloadable') {
+    throw new Error(
+      'On-device AI needs its one-time model download first — open Kinto setup to enable it.'
+    );
+  }
+  if (status.status === 'downloading' || status.downloading) {
+    throw new Error('On-device AI model is still downloading — try again in a bit.');
+  }
+
+  const userPrompt = [
+    `Source: ${input.source}`,
+    input.sender ? `Sender: ${input.sender}` : 'Sender: (unspecified)',
+    `Content: """${trimmed}"""`,
+  ].join('\n');
+  const fullPrompt = [
+    buildParserSystemInstruction(input.shieldTier),
+    '',
+    'Respond with ONLY a JSON object of exactly this shape, no markdown, no commentary:',
+    PARSER_JSON_SHAPE,
+    '',
+    userPrompt,
+  ].join('\n');
+
+  const rawText = await nativeAiGenerate(fullPrompt);
+  const start = rawText.indexOf('{');
+  const end = rawText.lastIndexOf('}');
+  if (start < 0 || end <= start) {
+    throw new Error('On-device AI returned an unreadable result.');
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawText.slice(start, end + 1));
+  } catch {
+    throw new Error('On-device AI returned an unreadable result.');
+  }
+  const parsed = sanitizeParsedGeminiPayload(payload, input);
+  return { parsed, model: 'gemini-nano-on-device' };
+}
+
+/**
+ * Parses an incoming item with Kinto AI. Inside the KinSys Android shell
+ * this runs entirely on-device (Gemini Nano); in the AI Studio dev
+ * environment it calls the Express endpoint (`/api/kinto/parse-incoming`)
+ * so `GEMINI_API_KEY` never touches browser code. Propagates real errors
+ * transparently.
  */
 export async function parseIncomingWithKintoAI(
   input: KintoIncomingInput,
@@ -463,6 +562,10 @@ export async function parseIncomingWithKintoAI(
   const trimmed = input.text.trim();
   if (!trimmed) {
     throw new Error('Enter a message, notification, or snippet to parse.');
+  }
+
+  if (isNativeShell()) {
+    return parseIncomingOnDevice(input, trimmed);
   }
 
   const res = await fetchImpl('/api/kinto/parse-incoming', {
