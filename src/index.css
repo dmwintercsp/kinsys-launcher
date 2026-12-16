@@ -252,6 +252,14 @@ input[type='range'].sudoku-clean-slider::-webkit-slider-thumb:hover {
   animation: sensuSlicePop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* The exit runs on the parent. Freeze the entrance at its current
+   progress so a quick release cannot finish blooming during the exit. */
+[data-testid="sensu-pie-overlay"][data-collapsing="true"],
+[data-testid="sensu-pie-overlay"][data-collapsing="true"] * {
+  animation-play-state: paused !important;
+  pointer-events: none !important;
+}
+
 @keyframes sensuCollapseExit {
   from {
     opacity: 1;

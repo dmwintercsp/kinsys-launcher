@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { isNativeShell, nativeGetGrantStatus, nativeOpenGrant } from '../utils/nativeBridge';
+
 import {
   ArrowDown,
   ArrowUp,
@@ -98,6 +100,27 @@ const MOBILE_MOTION_OPTIONS: { id: PieMotionStyle; label: string }[] = [
   { id: 'cascade', label: 'Cascade' },
   { id: 'sweep', label: 'Sweep' },
 ];
+
+function ArcOverlayPermission() {
+  const [granted, setGranted] = useState(false);
+  useEffect(() => {
+    const refresh = () => setGranted(nativeGetGrantStatus()?.overlay === true);
+    refresh();
+    window.addEventListener('kinsys-packages', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('kinsys-packages', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+  return (
+    <button type="button" onClick={() => nativeOpenGrant('overlay')}
+      className="flex w-full items-center justify-between p-3 text-left text-xs font-medium text-slate-200">
+      Arc over other apps
+      <span className="text-[#9EC5FE]">{granted ? 'Allowed · Manage' : 'Allow'}</span>
+    </button>
+  );
+}
 
 const ALL_SHAPES: { id: HandleShape; label: string }[] = [
   { id: 'prism', label: 'Prism' },
@@ -792,6 +815,7 @@ export function MobileSettingsSheet({
                 Edge Trigger
               </div>
               <div className="rounded-2xl bg-white/[0.045] border border-white/[0.08] divide-y divide-white/[0.07]">
+                {isNativeShell() && <ArcOverlayPermission />}
                 <div className="p-3 space-y-2">
                   <div className="text-xs font-medium text-slate-200">Swipe Side</div>
                   <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.05]">

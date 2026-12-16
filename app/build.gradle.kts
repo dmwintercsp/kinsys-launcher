@@ -21,8 +21,8 @@ android {
         minSdk = 29
         targetSdk = 35
         manifestPlaceholders["launcherLabel"] = "@string/app_name"
-        versionCode = 13
-        versionName = "1.4.6"
+        versionCode = 14
+        versionName = "1.4.7"
     }
 
     signingConfigs {
@@ -45,7 +45,10 @@ android {
             )
         }
         debug {
-            if (providers.gradleProperty("sideBySide").orNull == "true") {
+            if (providers.gradleProperty("arcTest").orNull == "true") {
+                applicationIdSuffix = ".kinsys.arc"
+                manifestPlaceholders["launcherLabel"] = "KinSys Arc Test"
+            } else if (providers.gradleProperty("sideBySide").orNull == "true") {
                 applicationIdSuffix = ".kinsys.test"
                 manifestPlaceholders["launcherLabel"] = "KinSys Test"
             }

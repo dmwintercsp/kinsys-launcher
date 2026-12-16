@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Camera,
@@ -337,7 +337,7 @@ export function SensuPieFan({
     }
   }, [oscActivityKey]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (state.isOpen) {
       lastOpenStateRef.current = state;
       if (collapseTimerRef.current !== null) {
@@ -373,8 +373,10 @@ export function SensuPieFan({
     };
   }, []);
 
-  const renderState = state.isOpen ? state : closingState;
-  const isCollapsing = !state.isOpen && Boolean(closingState);
+  // Keep the same DOM on the release commit, before the effect transfers
+  // the last frame to closingState. A null render restarts every entry animation.
+  const renderState = state.isOpen ? state : closingState ?? lastOpenStateRef.current;
+  const isCollapsing = !state.isOpen && Boolean(renderState);
 
   const spineLayout = useMemo(
     () =>
@@ -897,19 +899,19 @@ export function SensuPieFan({
 
   return (
     <div
+      className={`absolute inset-0 z-[70] ${
+        isCollapsing ? (isMilSpec ? 'tf141-collapse-exit' : 'sensu-collapse-exit') : ''
+      }`}
+      style={{ transformOrigin: `${anchor.x}px ${anchor.y}px` }}
+      inert={isCollapsing}
+    >
+    <div
       ref={overlayRef}
-      className={`absolute inset-0 z-[70] select-none touch-none ${
-        isCollapsing
-          ? isMilSpec
-            ? 'tf141-collapse-exit pointer-events-none'
-            : 'sensu-collapse-exit pointer-events-none'
-          : isMilSpec
-            ? 'tf141-scrim-enter'
-            : isFrostbite
-              ? 'frostbite-scrim-enter'
-              : isWeaponWheel
-                ? 'gtav-scrim-enter'
-                : 'sensu-scrim-enter'
+      className={`absolute inset-0 select-none touch-none ${
+        isMilSpec ? 'tf141-scrim-enter'
+          : isFrostbite ? 'frostbite-scrim-enter'
+          : isWeaponWheel ? 'gtav-scrim-enter'
+          : 'sensu-scrim-enter'
       }`}
       data-testid="sensu-pie-overlay"
       data-edge={edge}
@@ -5113,6 +5115,7 @@ export function SensuPieFan({
           })}
         </div>
       )}
+    </div>
     </div>
   );
 }

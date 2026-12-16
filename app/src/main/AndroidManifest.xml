@@ -18,7 +18,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 1.4.0: coarse location for local weather -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- 1.4.0: the always-on-top Arc handle -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <queries>
@@ -74,7 +75,12 @@
         <service
             android:name=".KintoArcOverlayService"
             android:exported="false"
-            android:label="Kinto Arc" />
+            android:foregroundServiceType="specialUse"
+            android:label="Kinto Arc">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-enabled Arc edge handle and gesture menu over other apps" />
+        </service>
 
         <!-- Shizuku provider: how the Shizuku server reaches this app -->
         <provider

@@ -1,441 +1,295 @@
 package com.kintolauncher
 
+import android.app.AppOpsManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.os.Build
+import android.net.Uri
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.View
 import android.view.WindowManager
+import android.view.WindowManager.LayoutParams
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 
-/**
- * The always-on-top Arc — Michael's requirement: the Arc must be
- * reachable over ANY app, like Sensu and Samsung Edge Panel, not only
- * inside the launcher.
- *
- * The tab is HIS tab: a small overlay WebView running the same web
- * bundle in ?surface=handle mode, which renders the launcher's own
- * EdgeHandleVisual from his real stored settings — identical because
- * it is the same code, not a native recreation (Michael's standing
- * architecture rule). The web layer also mirrors the handle geometry
- * (side, length, vertical position) into SharedPreferences so this
- * service can size and place the tab window. The tab window CLAIMS
- * its strip of the screen edge via system gesture-exclusion rects —
- * without that, Android's Back gesture eats the opening swipe (the
- * back arrow he saw) before the tab ever sees the touch. While the
- * launcher itself is in the foreground the overlay tab hides: the
- * launcher's own handle takes over there, so there is never a
- * double tab at home.
- *
- * Tapping or pulling the handle expands a full-screen overlay window
- * hosting the SAME web bundle in pie-only mode (?surface=arc) —
- * Michael's design renders identically; nothing is redrawn natively.
- * When the pie closes, the web layer calls closeArcOverlay() and the
- * window collapses back to the handle.
- *
- * Needs the draw-over-apps grant (onboarding offers it). Without the
- * grant the service simply does not start.
- */
+/** Android owns the windows and touch stream. Both the handle and fan
+ * are the same bundled React components used on the launcher. */
 class KintoArcOverlayService : Service() {
-
-    /** The tab window's geometry, mirrored from the web config. (The
-     *  tab's look itself is rendered by the web surface.) */
-    data class HandleConfig(
-        val side: String,
-        val lengthDp: Int,
-        val verticalPct: Int
-    )
-
-    private var windowManager: WindowManager? = null
-    private var handleWebView: WebView? = null
-    private var webView: WebView? = null
-    private var handleAttached = false
-    private var webAttached = false
+    private val wm by lazy { getSystemService(WindowManager::class.java) }
+    private val ops by lazy { getSystemService(AppOpsManager::class.java) }
+    private val main = Handler(Looper.getMainLooper())
+    private val handles = mutableMapOf<String, WebView>()
+    private var fan: WebView? = null
     private var pageReady = false
-
-    private var prefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+    private var expanded = false
+    private var drag: Drag? = null
+    private var generation = 0
+    private val density get() = resources.displayMetrics.density
+    private val refresh = Runnable { syncHandles() }
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        main.removeCallbacks(refresh)
+        main.post(refresh)
+    }
+    private val permissionListener = AppOpsManager.OnOpChangedListener { _, pkg ->
+        if (pkg == packageName) main.post {
+            if (!Settings.canDrawOverlays(this)) stopSelf()
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        instance = this
         if (!Settings.canDrawOverlays(this)) {
             stopSelf()
             return
         }
-        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val channel = NotificationChannel("arc_handle", "Arc edge handle",
+            NotificationManager.IMPORTANCE_LOW)
+        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val manage = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+        val notification = Notification.Builder(this, channel.id)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("Arc over other apps")
+            .setContentText("Tap to manage the edge handle permission.")
+            .setContentIntent(PendingIntent.getActivity(this, 0, manage, PendingIntent.FLAG_IMMUTABLE))
+            .setOngoing(true)
+            .setShowWhen(false)
+            .build()
+        startForeground(147, notification)
+        instance = this
         KintoShizuku.attach()
-        // Live-refresh the tab whenever the web layer pushes new
-        // handle settings (Edge & Feel changes, theme changes).
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-            refreshHandle()
-        }
-        prefsListener = listener
-        handlePrefs(this).registerOnSharedPreferenceChangeListener(listener)
-        showHandle()
+        ops.startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, packageName, permissionListener)
+        handlePrefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
+        syncHandles()
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_COLLAPSE) collapse()
-        return START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int =
+        if (instance === this) START_STICKY else START_NOT_STICKY
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Fold/unfold and rotation change the bounds of both windows.
+        if (expanded) discardFan()
+        syncHandles()
     }
 
     override fun onDestroy() {
-        prefsListener?.let {
-            handlePrefs(this).unregisterOnSharedPreferenceChangeListener(it)
-        }
-        prefsListener = null
-        detachAll()
-        instance = null
+        if (instance === this) instance = null
+        ops.stopWatchingMode(permissionListener)
+        handlePrefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
+        main.removeCallbacksAndMessages(null)
+        discardFan()
+        handles.values.forEach { dispose(it) }
+        handles.clear()
         super.onDestroy()
     }
 
-    // ------------------------------------------------------------------
-    // Handle — drawn from the user's real settings
-    // ------------------------------------------------------------------
+    private fun detach(web: WebView) {
+        if (web.parent != null) runCatching { wm.removeViewImmediate(web) }
+    }
 
-    private fun readConfig(): HandleConfig {
+    private fun dispose(web: WebView) {
+        detach(web)
+        web.destroy()
+    }
+
+    private fun handleParams(side: String): LayoutParams {
         val prefs = handlePrefs(this)
-        return HandleConfig(
-            side = prefs.getString(KEY_SIDE, "right") ?: "right",
-            lengthDp = prefs.getInt(KEY_LENGTH, 120).coerceIn(36, 220),
-            verticalPct = prefs.getInt(KEY_VERTICAL, 60).coerceIn(18, 84)
-        )
-    }
-
-    private fun handleParams(): WindowManager.LayoutParams {
-        val cfg = readConfig()
-        val density = resources.displayMetrics.density
+        val length = prefs.getInt(KEY_LENGTH, 120).coerceIn(36, 220)
+        val vertical = prefs.getInt(KEY_VERTICAL, 60).coerceIn(18, 84)
         val screenH = resources.displayMetrics.heightPixels
-        val widthPx = (44 * density).toInt()
-        val heightPx = ((cfg.lengthDp + 28) * density).toInt()
-        // verticalPct names the tab's CENTRE: centre the window on it.
-        val centerY = screenH * cfg.verticalPct / 100f
-        val topY = (centerY - heightPx / 2f).toInt()
-            .coerceIn(0, (screenH - heightPx).coerceAtLeast(0))
-        return WindowManager.LayoutParams(
-            widthPx,
-            heightPx,
-            overlayType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = (if (cfg.side == "left") Gravity.START else Gravity.END) or Gravity.TOP
-            x = 0
-            y = topY
+        val h = ((length + 28) * density).toInt()
+        return LayoutParams((44 * density).toInt(), h, LayoutParams.TYPE_APPLICATION_OVERLAY,
+            LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
+            gravity = (if (side == "left") Gravity.LEFT else Gravity.RIGHT) or Gravity.TOP
+            y = (screenH * vertical / 100 - h / 2).coerceIn(0, (screenH - h).coerceAtLeast(0))
         }
     }
 
-    /** Re-applies the current settings to the tab (no-op while the pie is up). */
-    fun refreshHandle() {
-        if (webAttached) return
-        val wm = windowManager ?: return
-        val web = handleWebView
-        if (handleAttached && web != null) {
-            try {
-                wm.updateViewLayout(web, handleParams())
-            } catch (t: Throwable) {
-            }
-            try {
-                web.onResume()
-            } catch (t: Throwable) {
-            }
-            web.reload()
-        } else {
-            showHandle()
-        }
-    }
-
-    private fun showHandle() {
-        val wm = windowManager ?: return
-        if (handleAttached || webAttached) return
-        if (launcherForeground) return // the launcher's own handle shows there
-        val web = handleWebView ?: createHandleWebView().also { handleWebView = it }
-        try {
-            wm.addView(web, handleParams())
-            handleAttached = true
-            // Claim this strip of the edge: without gesture-exclusion
-            // rects, Android's Back gesture consumes edge swipes
-            // before the tab sees them (the back-arrow failure).
-            web.post {
-                web.systemGestureExclusionRects =
-                    listOf(Rect(0, 0, web.width, web.height))
-            }
-        } catch (t: Throwable) {
+    private fun syncHandles() {
+        if (instance !== this) return
+        if (!Settings.canDrawOverlays(this)) {
             stopSelf()
+            return
         }
-    }
-
-    private fun hideHandle() {
-        val wm = windowManager ?: return
-        if (handleAttached) {
-            handleWebView?.let {
-                try {
-                    wm.removeView(it)
-                } catch (t: Throwable) {
-                }
+        if (launcherForeground) {
+            if (expanded) discardFan()
+            drag = null
+            handles.values.forEach { detach(it) }
+            return
+        }
+        if (expanded) return
+        val sides = when (handlePrefs(this).getString(KEY_SIDE, "right")) {
+            "both" -> listOf("left", "right")
+            "left" -> listOf("left")
+            else -> listOf("right")
+        }
+        for (side in handles.keys - sides.toSet()) handles.remove(side)?.let { dispose(it) }
+        for (side in sides) {
+            val web = handles.getOrPut(side) { createSurface(side) }
+            web.alpha = 1f
+            try {
+                if (web.parent == null) wm.addView(web, handleParams(side))
+                else wm.updateViewLayout(web, handleParams(side))
+            } catch (e: RuntimeException) {
+                android.util.Log.w("Arc", "Cannot attach edge handle", e)
+                stopSelf()
+                return
             }
-            handleAttached = false
         }
+        // Load offscreen so an initial swipe does not have to wait for Vite.
+        if (fan == null) fan = createSurface(null)
     }
 
-    /**
-     * The tab window: a small WebView running the SAME bundle in
-     * ?surface=handle mode — it renders the launcher's own designed
-     * edge handle (EdgeHandleVisual) from the user's real stored
-     * settings. Nothing about the tab is recreated natively.
-     */
-    private fun createHandleWebView(): WebView {
-        val appContext = applicationContext
-        val web = WebView(appContext)
+    private fun createSurface(side: String?): WebView {
+        val web = WebView(applicationContext)
         web.setBackgroundColor(0x00000000)
         web.configureLauncher()
+        if (side == null) {
+            web.addJavascriptInterface(KintoNativeBridge(this) { js ->
+                main.post { if (fan === web) web.evaluateJavascript(js, null) }
+            }, "KintoNative")
+        } else {
+            web.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                val half = minOf(v.height / 2, (100 * density).toInt())
+                v.systemGestureExclusionRects = listOf(
+                    Rect(0, v.height / 2 - half, v.width, v.height / 2 + half))
+            }
+            web.setOnTouchListener { _, event -> handleTouch(side, event); true }
+        }
         web.webViewClient = object : LauncherPage(applicationContext) {
             override fun onPageFinished(view: WebView, url: String) {
-                // The tab is a static picture once painted — freeze
-                // its page so it stops competing for memory with the
-                // launcher itself. refreshHandle() resumes it before
-                // reloading on a settings change.
-                try {
-                    view.onPause()
-                } catch (t: Throwable) {
+                if (fan === view) {
+                    pageReady = true
+                    beginWhenReady()
                 }
             }
 
-            override fun onRenderProcessGone(
-                view: WebView,
-                detail: android.webkit.RenderProcessGoneDetail
-            ): Boolean {
-                try {
-                    view.destroy()
-                } catch (t: Throwable) {
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (view === fan) discardFan()
+                else if (side != null && handles[side] === view) {
+                    handles.remove(side)
+                    dispose(view)
+                    if (drag?.side == side) discardFan()
                 }
-                if (handleAttached) {
-                    try {
-                        windowManager?.removeView(view)
-                    } catch (t: Throwable) {
-                    }
-                    handleAttached = false
-                }
-                if (handleWebView === view) handleWebView = null
-                showHandle()
+                main.post(refresh)
                 return true
             }
         }
-        // The tab itself needs no touches — the service watches for a
-        // tap or a pull toward the screen centre and expands the Arc.
-        val density = resources.displayMetrics.density
-        var downX = 0f
-        var downAt = 0L
-        var opened = false
-        web.setOnTouchListener { v, event ->
-            val side = readConfig().side
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = event.rawX
-                    downAt = System.currentTimeMillis()
-                    opened = false
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val pulled = if (side == "left") {
-                        event.rawX - downX
-                    } else {
-                        downX - event.rawX
-                    }
-                    if (!opened && pulled > 36f * density) {
-                        opened = true
-                        expand()
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (!opened && System.currentTimeMillis() - downAt < 350) expand()
-                    v.performClick()
-                    true
-                }
-                else -> true
-            }
-        }
-        web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html?surface=handle")
+        val surface = if (side == null) "arc" else "handle&edge=$side"
+        web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html?surface=$surface")
         return web
     }
 
-    // ------------------------------------------------------------------
-    // Expanded pie window
-    // ------------------------------------------------------------------
+    private class Drag(val side: String, val startX: Float, val startY: Float) {
+        var x = startX
+        var y = startY
+        var sent = false
+    }
 
-    private fun expand() {
-        val wm = windowManager ?: return
-        if (webAttached) {
-            requestOpen()
+    // The narrow tab stays attached and owns the pointer until UP/CANCEL.
+    // Removing it as soon as the fan opens would cancel the Android gesture.
+    private fun handleTouch(side: String, event: MotionEvent) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            if (!expanded && drag == null) drag = Drag(side, event.rawX, event.rawY)
             return
         }
-        val web = webView ?: createWebView().also { webView = it }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            overlayType(),
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        )
-        try {
-            wm.addView(web, params)
-            webAttached = true
-            hideHandle()
-            // Claim the edge strip around the tab's height in the pie
-            // window too, so pie gestures near the edge don't fall
-            // into the system Back gesture. (Android honours up to
-            // 200dp of exclusion height per edge — this stays inside.)
-            web.post { applyWebGestureExclusion(web) }
-            requestOpen()
-        } catch (t: Throwable) {
-            // Window refused — stay on the handle.
+        val d = drag ?: return
+        if (d.side != side) return
+        d.x = event.rawX
+        d.y = event.rawY
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                val inward = if (side == "left") d.x - d.startX else d.startX - d.x
+                // Same threshold and direction as evaluateEdgeInwardSwipe.
+                if (!expanded && inward >= 18 * density && inward >= kotlin.math.abs(d.y - d.startY) * .55f) {
+                    expand()
+                } else if (d.sent) sendPoint(d, "move")
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                drag = null
+                if (d.sent) sendPoint(d, if (event.actionMasked == MotionEvent.ACTION_UP) "up" else "cancel")
+                else if (expanded) collapse() // No late opening from a cold page load.
+            }
         }
     }
 
-    private fun applyWebGestureExclusion(web: WebView) {
+    private fun expand() {
+        val web = fan ?: return
+        val params = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT,
+            LayoutParams.TYPE_APPLICATION_OVERLAY, LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT)
         try {
-            val cfg = readConfig()
-            val density = resources.displayMetrics.density
-            val screenW = resources.displayMetrics.widthPixels
-            val screenH = resources.displayMetrics.heightPixels
-            val lengthPx = cfg.lengthDp * density
-            val centerY = (screenH - lengthPx) * cfg.verticalPct / 100f + lengthPx / 2f
-            val halfH = minOf(100f * density, lengthPx / 2f + 44f * density)
-            val stripW = (56 * density).toInt()
-            val rect = if (cfg.side == "left") {
-                Rect(0, (centerY - halfH).toInt(), stripW, (centerY + halfH).toInt())
-            } else {
-                Rect(screenW - stripW, (centerY - halfH).toInt(), screenW, (centerY + halfH).toInt())
-            }
-            web.systemGestureExclusionRects = listOf(rect)
-        } catch (t: Throwable) {
-            // Exclusion is best-effort; the pie still works without it.
+            wm.addView(web, params)
+        } catch (e: RuntimeException) {
+            android.util.Log.w("Arc", "Cannot attach menu", e)
+            return
+        }
+        expanded = true
+        generation++
+        handles.values.forEach { it.alpha = 0f }
+        web.post { if (web === fan) beginWhenReady() }
+    }
+
+    private fun beginWhenReady() {
+        val web = fan ?: return
+        val d = drag ?: return
+        if (!expanded || !pageReady || d.sent || !web.isAttachedToWindow) return
+        if (web.width == 0 || web.height == 0) {
+            web.postOnAnimation { if (web === fan && drag === d) beginWhenReady() }
+            return
+        }
+        d.sent = true
+        web.evaluateJavascript("window.dispatchEvent(new Event('kinsys-packages'))", null)
+        sendPoint(d, "start")
+    }
+
+    private fun sendPoint(d: Drag, phase: String) {
+        val web = fan ?: return
+        val location = IntArray(2)
+        web.getLocationOnScreen(location)
+        val detail = "{phase:'$phase',edge:'${d.side}'," +
+            "startX:${(d.startX-location[0])/density},startY:${(d.startY-location[1])/density}," +
+            "x:${(d.x-location[0])/density},y:${(d.y-location[1])/density}}"
+        val js = "window.dispatchEvent(new CustomEvent('kinsys-arc-pointer',{cancelable:true,detail:$detail}))"
+        val token = generation
+        web.evaluateJavascript(js) { unhandled ->
+            if (unhandled != "false" && expanded && token == generation) collapse()
         }
     }
 
     fun collapse() {
-        val wm = windowManager ?: return
-        if (webAttached) {
-            webView?.let {
-                try {
-                    wm.removeView(it)
-                } catch (t: Throwable) {
-                }
-            }
-            webAttached = false
-        }
-        showHandle()
+        if (!expanded) return
+        generation++
+        expanded = false
+        drag = null
+        fan?.let { detach(it) }
+        syncHandles()
     }
 
-    private fun requestOpen() {
-        val web = webView ?: return
-        val js = "window.dispatchEvent(new Event('kinsys-packages'));" +
-            "window.__kintoArcOpenRequested = true;" +
-            "if (window.__kintoArcSetOpen) window.__kintoArcSetOpen(true);"
-        if (pageReady) {
-            web.post { web.evaluateJavascript(js, null) }
-        }
-        // When the page is still loading, onPageFinished replays the
-        // __kintoArcOpenRequested flag (the web app checks it on mount).
+    private fun discardFan() {
+        generation++
+        expanded = false
+        drag = null
+        pageReady = false
+        fan?.let { dispose(it) }
+        fan = null
     }
-
-    private fun createWebView(): WebView {
-        val appContext = applicationContext
-        val web = WebView(appContext)
-        web.setBackgroundColor(0x00000000)
-        web.configureLauncher()
-        web.addJavascriptInterface(
-            KintoNativeBridge(this) { js ->
-                web.post { web.evaluateJavascript(js, null) }
-            },
-            "KintoNative"
-        )
-        KintoShizuku.pushJs = { js -> web.post { web.evaluateJavascript(js, null) } }
-        web.webViewClient = object : LauncherPage(applicationContext) {
-            override fun onPageFinished(view: WebView, url: String) {
-                pageReady = true
-                requestOpen()
-            }
-
-            override fun onRenderProcessGone(
-                view: WebView,
-                detail: android.webkit.RenderProcessGoneDetail
-            ): Boolean {
-                // Renderer died (memory pressure). Unhandled, the app
-                // dies with it. Drop the dead window; the tab returns
-                // and the next pull rebuilds the pie.
-                try {
-                    view.destroy()
-                } catch (t: Throwable) {
-                }
-                if (webAttached) {
-                    try {
-                        windowManager?.removeView(view)
-                    } catch (t: Throwable) {
-                    }
-                    webAttached = false
-                }
-                if (webView === view) webView = null
-                pageReady = false
-                showHandle()
-                return true
-            }
-        }
-        web.loadUrl("https://appassets.androidplatform.net/assets/www/index.html?surface=arc")
-        return web
-    }
-
-    private fun detachAll() {
-        val wm = windowManager
-        if (wm != null) {
-            if (webAttached) {
-                webView?.let {
-                    try {
-                        wm.removeView(it)
-                    } catch (t: Throwable) {
-                    }
-                }
-                webAttached = false
-            }
-            if (handleAttached) {
-                handleWebView?.let {
-                    try {
-                        wm.removeView(it)
-                    } catch (t: Throwable) {
-                    }
-                }
-                handleAttached = false
-            }
-        }
-        webView?.destroy()
-        webView = null
-        handleWebView?.destroy()
-        handleWebView = null
-    }
-
-    private fun overlayType(): Int =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
-        }
-
 
     companion object {
-        private const val ACTION_COLLAPSE = "com.kintolauncher.ARC_COLLAPSE"
-
         const val PREFS = "kinsys_arc_handle"
         const val KEY_SIDE = "side"
         const val KEY_LENGTH = "lengthPx"
@@ -444,57 +298,29 @@ class KintoArcOverlayService : Service() {
         const val KEY_OPACITY = "opacityPct"
         const val KEY_ACCENT = "accent"
 
-        @Volatile
-        private var instance: KintoArcOverlayService? = null
-
-        /** True while the launcher activity is in the foreground. */
-        @Volatile
-        var launcherForeground: Boolean = false
-            private set
+        @Volatile private var instance: KintoArcOverlayService? = null
+        private var launcherForeground = false
 
         fun handlePrefs(context: Context): SharedPreferences =
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-        /** Starts the overlay service when the grant exists. */
         fun start(context: Context) {
-            if (!Settings.canDrawOverlays(context)) return
+            val intent = Intent(context, KintoArcOverlayService::class.java)
+            if (!Settings.canDrawOverlays(context)) {
+                if (instance != null) context.stopService(intent)
+                return
+            }
+            if (instance != null) return
             try {
-                context.startService(Intent(context, KintoArcOverlayService::class.java))
-            } catch (t: Throwable) {
-                // Service start refused (background limits) — retried on
-                // the next launcher foreground.
+                context.startForegroundService(intent)
+            } catch (e: RuntimeException) {
+                android.util.Log.w("Arc", "Retrying on next launcher resume", e)
             }
         }
 
-        /**
-         * Called by MainActivity on resume/pause: while the launcher
-         * is foreground its own designed handle shows, so the overlay
-         * tab steps aside; everywhere else the tab is present.
-         */
-        fun setLauncherForeground(context: Context, foreground: Boolean) {
+        fun setLauncherForeground(foreground: Boolean) {
             launcherForeground = foreground
-            val live = instance ?: return
-            if (foreground) {
-                live.hideHandle()
-            } else {
-                live.showHandle()
-            }
-        }
-
-        /** Collapses the expanded pie window back to the handle. */
-        fun collapseFromBridge(context: Context) {
-            val live = instance
-            if (live != null) {
-                live.collapse()
-            } else {
-                try {
-                    context.startService(
-                        Intent(context, KintoArcOverlayService::class.java)
-                            .setAction(ACTION_COLLAPSE)
-                    )
-                } catch (t: Throwable) {
-                }
-            }
+            instance?.syncHandles()
         }
     }
 }

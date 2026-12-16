@@ -480,10 +480,12 @@ export function AndroidPhoneStage({
       ? `${weather.label} ${Math.round(weather.tempF)}° · `
       : '';
 
-  const pieClosedAtRef = useRef(0);
+  const pieClosedAtRef = useRef(-Infinity);
 
   const closePie = (haptic: 'cancel' | 'confirm' | 'none' = 'cancel') => {
     pieClosedAtRef.current = performance.now();
+    dragRef.current.mode = 'none';
+    pieStateRef.current = INITIAL_PIE_STATE;
     resetGestureMachine(false);
     pointerMotionRef.current = null;
     if (haptic !== 'none') triggerTactileFeedback(haptic, config.hapticsEnabled);
@@ -1352,7 +1354,11 @@ export function AndroidPhoneStage({
 
   const handleEdgePointerDown = (e: React.PointerEvent<HTMLButtonElement>, edge: AnchorEdge) => {
     e.stopPropagation();
-    if (performance.now() - pieClosedAtRef.current < 400) return;
+    beginEdgeGesture(e, edge);
+  };
+
+  type EdgePoint = Pick<PointerEvent, 'pointerId' | 'clientX' | 'clientY'>;
+  const beginEdgeGesture = (e: EdgePoint, edge: AnchorEdge) => {
     const stageEl = stageRef.current;
     if (!stageEl) return;
     const rect = stageEl.getBoundingClientRect();
@@ -1363,7 +1369,7 @@ export function AndroidPhoneStage({
     const clampedY = handleAnchorY(rect.height);
 
     try {
-      stageEl.setPointerCapture(e.pointerId);
+      if (e.pointerId >= 0) stageEl.setPointerCapture(e.pointerId);
     } catch {
       // Ignore synthetic events without active pointer capture support
     }
@@ -1382,7 +1388,7 @@ export function AndroidPhoneStage({
     };
   };
 
-  const handleEdgeFanMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleEdgeFanMove = (e: EdgePoint) => {
     const d = dragRef.current;
     if ((d.mode !== 'edge-armed' && d.mode !== 'edge-fan') || d.pointerId !== e.pointerId) return;
     const rect = stageRef.current?.getBoundingClientRect();
@@ -1466,7 +1472,7 @@ export function AndroidPhoneStage({
     applyPolarHit(hit, true, { x, y }, true);
   };
 
-  const handleEdgeFanEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleEdgeFanEnd = (e: EdgePoint & { type: string }) => {
     const d = dragRef.current;
     if ((d.mode !== 'edge-armed' && d.mode !== 'edge-fan') || d.pointerId !== e.pointerId) return;
     const wasArmedOnly = d.mode === 'edge-armed';
@@ -1487,6 +1493,10 @@ export function AndroidPhoneStage({
       return;
     }
 
+    if (e.type === 'pointercancel') {
+      closePie('none');
+      return;
+    }
     const current = pieStateRef.current;
 
     if (current.quickActions) {
@@ -1566,6 +1576,29 @@ export function AndroidPhoneStage({
 
     closePie('cancel');
   };
+
+  // The small Android handle owns the initial touch stream even after
+  // the full window appears. Feed it into the same gesture path as Home.
+  React.useLayoutEffect(() => {
+    if (!arcOverlayMode) return;
+    const receive = (event: Event) => {
+      event.preventDefault();
+      const { phase, edge, x, y, startX, startY } = (event as CustomEvent).detail;
+      const point = { pointerId: -1, clientX: x, clientY: y };
+      if (phase === 'start') {
+        beginEdgeGesture({ pointerId: -1, clientX: startX, clientY: startY }, edge);
+      }
+      if (phase === 'start' || phase === 'move') {
+        handleEdgeFanMove(point);
+      } else {
+        const armed = dragRef.current.mode === 'edge-armed';
+        handleEdgeFanEnd({ ...point, type: phase === 'up' ? 'pointerup' : 'pointercancel' });
+        if (armed) onPieClosed?.();
+      }
+    };
+    window.addEventListener('kinsys-arc-pointer', receive);
+    return () => window.removeEventListener('kinsys-arc-pointer', receive);
+  });
 
   const handleOverlayPolarRelease = (
     hit: ReturnType<typeof hitTestPie>,
@@ -1712,7 +1745,7 @@ export function AndroidPhoneStage({
     screenLocked: runtime.screenLocked,
     pieOpen: pieState.isOpen,
   });
-  const handlesVisible = edgeAvailability.available;
+  const handlesVisible = !arcOverlayMode && edgeAvailability.available;
   const homeScreenVisible =
     !arcOverlayMode &&
     !pieState.isOpen &&

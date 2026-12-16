@@ -782,7 +782,6 @@ class KintoNativeBridge(
                 .putInt(KintoArcOverlayService.KEY_OPACITY, o.optInt("opacityPct", 82))
                 .putString(KintoArcOverlayService.KEY_ACCENT, o.optString("accent", "#A78BFA"))
                 .apply()
-            KintoArcOverlayService.start(context)
         } catch (e: Exception) {
             // Malformed config — the tab keeps its last settings.
         }
@@ -791,7 +790,8 @@ class KintoNativeBridge(
     /** Collapses the expanded Arc overlay back to its handle. */
     @JavascriptInterface
     fun closeArcOverlay() {
-        KintoArcOverlayService.collapseFromBridge(context)
+        val service = context as? KintoArcOverlayService ?: return
+        mainHandler.post { service.collapse() }
     }
 
     private fun requestRuntimePermission(permission: String) {

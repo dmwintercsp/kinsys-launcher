@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DEFAULT_LAUNCHER_CONFIG, WALLPAPERS } from '../data/apps';
 import type { LauncherConfig } from '../types/launcher';
 import { sanitizeStoredConfig } from '../utils/launcherState';
@@ -33,7 +33,12 @@ function loadConfig(): LauncherConfig {
  * overlay (?surface=arc). Identical because it is the same code.
  */
 export function HandleSurface() {
-  const config = useMemo(loadConfig, []);
+  const [config, setConfig] = useState(loadConfig);
+  useEffect(() => {
+    const sync = () => setConfig(loadConfig());
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
   const wallpaper = useMemo(
     () => WALLPAPERS.find((w) => w.id === config.wallpaperId) ?? WALLPAPERS[0],
     [config.wallpaperId]
@@ -42,7 +47,8 @@ export function HandleSurface() {
     () => getVaneThemePalette(config.theme, wallpaper),
     [config.theme, wallpaper]
   );
-  const edge = config.handedness === 'left' ? 'left' : 'right';
+  const side = new URLSearchParams(window.location.search).get('edge') ?? config.handedness;
+  const edge = side === 'left' ? 'left' : 'right';
   const opacity = Math.max(0, Math.min(1, config.handleOpacityPct / 100));
 
   useEffect(() => {

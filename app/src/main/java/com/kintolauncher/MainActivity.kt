@@ -161,15 +161,15 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        KintoArcOverlayService.start(this)
         signal("kinsys-packages")
         // The launcher's own designed handle shows here — the overlay
         // tab steps aside so there is never a double tab at home.
-        KintoArcOverlayService.setLauncherForeground(this, true)
+        KintoArcOverlayService.setLauncherForeground(true)
+        KintoArcOverlayService.start(this)
     }
 
     override fun onPause() {
-        KintoArcOverlayService.setLauncherForeground(this, false)
+        KintoArcOverlayService.setLauncherForeground(false)
         super.onPause()
     }
 
@@ -206,7 +206,9 @@ class MainActivity : Activity() {
             } else {
                 android.graphics.Rect(w - stripW, top, w, top + rectH)
             }
-            web.systemGestureExclusionRects = listOf(rect)
+            web.systemGestureExclusionRects = if (side == "both") {
+                listOf(rect, android.graphics.Rect(0, top, stripW, top + rectH))
+            } else listOf(rect)
         } catch (t: Throwable) {
             // Best-effort — the launcher still works without it.
         }
