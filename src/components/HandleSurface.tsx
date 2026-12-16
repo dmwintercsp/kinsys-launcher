@@ -48,7 +48,8 @@ export function HandleSurface() {
     [config.theme, wallpaper]
   );
   const side = new URLSearchParams(window.location.search).get('edge') ?? config.handedness;
-  const edge = side === 'left' ? 'left' : 'right';
+  const panel = side.startsWith('panel-');
+  const edge = side.endsWith('left') ? 'left' : 'right';
   const opacity = Math.max(0, Math.min(1, config.handleOpacityPct / 100));
 
   useEffect(() => {
@@ -69,11 +70,11 @@ export function HandleSurface() {
       }}
     >
       <EdgeHandleVisual
-        shape={config.handleShape}
+        shape={panel ? 'pill' : config.handleShape}
         edge={edge}
-        lengthPx={config.handleLengthPx}
-        thicknessPx={config.handleThicknessPx}
-        opacity={opacity}
+        lengthPx={panel ? 44 : config.handleLengthPx}
+        thicknessPx={panel ? 4 : config.handleThicknessPx}
+        opacity={panel ? 0.76 : opacity}
         accentColor={palette.primary}
       />
     </div>

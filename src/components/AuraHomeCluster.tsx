@@ -29,7 +29,8 @@ import {
 } from '../utils/kintoAIBridge';
 import { triggerTactileFeedback } from '../utils/haptics';
 import { getVaneThemePalette } from '../utils/vaneThemes';
-import { renderLucideAppIcon } from './AppIconGlyph';
+import { isNativeShell } from '../utils/nativeBridge';
+import { AppIconGlyph, renderLucideAppIcon } from './AppIconGlyph';
 import { SensuAiArtifact, type SensuAiArtifactHandle } from './SensuAiArtifact';
 
 type MorphPhase = 'idle' | 'bloomed' | 'collapsing';
@@ -128,7 +129,8 @@ export function AuraHomeCluster({
   });
 
   // Resolve 4 Pinned Anchors from Inner Ring apps & N strictly deduplicated live-context items
-  const pinnedAnchors = useMemo(() => resolvePinnedAnchors(config, apps, 4), [config, apps]);
+  const pinnedAnchors = useMemo(() => resolvePinnedAnchors(config, apps, 4).map(anchor =>
+    isNativeShell() ? { ...anchor, actionPill: `Open ${anchor.app.label}` } : anchor), [config, apps]);
   const pinnedAnchorIds = useMemo(() => pinnedAnchors.map((a) => a.app.id), [pinnedAnchors]);
   const contextSatellites = useMemo(
     () =>
@@ -510,8 +512,8 @@ export function AuraHomeCluster({
         : 'absolute inset-x-0 bottom-[164px] z-[22] flex flex-col items-center justify-end pointer-events-none';
 
   // Clamp the floating 3-word AI action pill horizontally so it never clips off the phone edge
-  const pillX = Math.max(-82, Math.min(82, dragOffset.x));
-  const pillY = dragOffset.y - 68;
+  const pillX = isNativeShell() ? 0 : Math.max(-82, Math.min(82, dragOffset.x));
+  const pillY = isNativeShell() ? -237 : dragOffset.y - 68;
 
   return (
     <>
@@ -628,7 +630,7 @@ export function AuraHomeCluster({
                         : undefined
                     }
                   >
-                    {renderLucideAppIcon(anchor.app.iconName, 17, '#FFFFFF')}
+                    {isNativeShell() ? <AppIconGlyph app={anchor.app} size={30} /> : renderLucideAppIcon(anchor.app.iconName, 17, '#FFFFFF')}
                   </span>
                   <span
                     className={`mt-1 text-[10px] font-medium tracking-tight text-white/90 whitespace-nowrap drop-shadow transition-opacity duration-200 ${
@@ -715,7 +717,7 @@ export function AuraHomeCluster({
                         transform: 'scale(0.35)',
                       }}
                     >
-                      {renderLucideAppIcon(sat.app.iconName, 16, sat.app.accentFg)}
+                      {isNativeShell() ? <AppIconGlyph app={sat.app} size={32} /> : renderLucideAppIcon(sat.app.iconName, 16, sat.app.accentFg)}
                     </span>
                   </div>
 
@@ -730,7 +732,7 @@ export function AuraHomeCluster({
                     <div className="text-[9.5px] font-semibold text-cyan-200 whitespace-nowrap drop-shadow">
                       {sat.contextLabel}
                     </div>
-                    <div className="text-[9.5px] text-white/85 whitespace-nowrap drop-shadow">
+                    <div className="text-[10px] max-w-[92px] truncate text-white/85 drop-shadow">
                       {sat.app.label}
                     </div>
                   </div>
@@ -952,7 +954,7 @@ export function AuraHomeCluster({
                     </div>
                   ) : (
                     briefSummary.priorityItems.map((item) => {
-                      const targetApp = appsById.get(item.appId);
+                      const targetApp = item.sourcePackage ? apps.find(a => a.packageName === item.sourcePackage) : appsById.get(item.appId);
                       return (
                         <button
                           key={item.id}
@@ -976,7 +978,7 @@ export function AuraHomeCluster({
                             className="text-[14px] leading-none mt-0.5 shrink-0 select-none"
                             aria-hidden="true"
                           >
-                            {item.emoji}
+                            {targetApp && isNativeShell() ? <AppIconGlyph app={targetApp} size={22} /> : item.emoji}
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="text-[11.5px] font-semibold text-white leading-snug truncate">

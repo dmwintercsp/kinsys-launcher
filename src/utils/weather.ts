@@ -23,6 +23,9 @@ export type WeatherCondition =
 
 export interface WeatherNow {
   tempF: number;
+  feelsLike?: number;
+  humidity?: number;
+  uv?: number;
   condition: WeatherCondition;
   isDay: boolean;
   /** Short label for the home header, e.g. "Bellevue 46°" is composed by
@@ -81,17 +84,20 @@ async function fetchWeatherNow(): Promise<WeatherNow | null> {
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat.toFixed(4)}` +
       `&longitude=${loc.lon.toFixed(4)}` +
-      `&current=temperature_2m,weather_code,is_day&temperature_unit=fahrenheit&forecast_days=1`;
+      `&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,uv_index&temperature_unit=fahrenheit&forecast_days=1`;
     const res = await fetch(url);
     if (!res.ok) return null;
     const data = (await res.json()) as {
-      current?: { temperature_2m?: number; weather_code?: number; is_day?: number };
+      current?: { temperature_2m?: number; weather_code?: number; is_day?: number; apparent_temperature?: number; relative_humidity_2m?: number; uv_index?: number };
     };
     const current = data.current;
     if (!current || typeof current.temperature_2m !== 'number') return null;
     const { condition, label } = conditionForCode(Number(current.weather_code ?? 0));
     const now: WeatherNow = {
       tempF: current.temperature_2m,
+      feelsLike: current.apparent_temperature,
+      humidity: current.relative_humidity_2m,
+      uv: current.uv_index,
       condition,
       isDay: current.is_day !== 0,
       label,

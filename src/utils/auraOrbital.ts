@@ -62,6 +62,7 @@ export interface AuraSilencedTextItem {
 }
 
 export interface AuraBriefPriorityItem {
+  sourceLabel?: string;
   id: string;
   appId: string;
   emoji: string;
@@ -257,6 +258,15 @@ export function resolveContextSatellites(
   readyCount = 3,
   livePriorityItems?: readonly AuraBriefPriorityItem[]
 ): AuraContextSatellite[] {
+  // A notification may come from an already pinned app. Never substitute
+  // the next unused icon or an AI-guessed package for its actual sender.
+  const sources = new Set<string>();
+  livePriorityItems = livePriorityItems?.filter(item => {
+    if (!item.sourcePackage) return true;
+    if (sources.has(item.sourcePackage)) return false;
+    sources.add(item.sourcePackage);
+    return apps.some(app => app.packageName === item.sourcePackage) || !!item.sourceLabel;
+  });
   const maxAvailable = livePriorityItems
     ? Math.min(SATELLITE_SLOTS.length, livePriorityItems.length)
     : SATELLITE_SLOTS.length;
@@ -286,7 +296,14 @@ export function resolveContextSatellites(
     const liveItem = livePriorityItems?.[i];
     let picked: InstalledApp | null = null;
 
-    if (liveItem && !excluded.has(liveItem.appId)) {
+    if (liveItem?.sourcePackage) {
+      const pkg = liveItem.sourcePackage;
+      picked = apps.find(app => app.packageName === pkg) ?? {
+        id: pkg, packageName: pkg, label: liveItem.sourceLabel || pkg,
+        category: 'Utilities', iconName: 'message', accentBg: '#253146',
+        accentFg: '#ffffff', summary: liveItem.title,
+      };
+    } else if (liveItem && !excluded.has(liveItem.appId)) {
       const directApp = byId.get(liveItem.appId);
       if (directApp) {
         picked = directApp;
@@ -319,14 +336,16 @@ export function resolveContextSatellites(
     satellites.push({
       id: liveItem ? `sat-${liveItem.id}` : `sat-${slot.contextType}`,
       contextType: resolvedType,
-      contextLabel: liveItem ? liveItem.category : slot.contextLabel,
+      contextLabel: liveItem?.sourcePackage
+        ? (/messag|sms|chat/i.test(liveItem.sourcePackage) ? 'Message' : 'Notification')
+        : liveItem ? liveItem.category : slot.contextLabel,
       detailLine: liveItem ? liveItem.title : slot.detailLine,
       app: picked,
       x,
       y,
       orbitPhaseDeg: slot.orbitPhaseDeg,
       orbitRadiusPx: slot.orbitRadiusPx,
-      actionPill: liveItem?.actionLabel || slot.actionPill,
+      actionPill: liveItem?.sourcePackage ? 'Open notification' : liveItem?.actionLabel || slot.actionPill,
       notificationId: liveItem?.notificationId,
       sourcePackage: liveItem?.sourcePackage,
     });

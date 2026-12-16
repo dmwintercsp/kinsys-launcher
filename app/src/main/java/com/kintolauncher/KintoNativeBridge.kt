@@ -88,6 +88,52 @@ class KintoNativeBridge(
         }
     }
 
+    private val compass by lazy { EdgeCompass(context, evaluateJs) }
+    fun stopSensors() = compass.enable(false)
+    @JavascriptInterface fun edgeEnabled(): Boolean =
+        KintoArcOverlayService.handlePrefs(context).getBoolean("edgePanel", true)
+    @JavascriptInterface fun setEdgeEnabled(on: Boolean) {
+        KintoArcOverlayService.handlePrefs(context).edit().putBoolean("edgePanel", on).apply()
+    }
+    @JavascriptInterface fun edgeCompass(on: Boolean) { mainHandler.post { compass.enable(on) } }
+    @JavascriptInterface fun edgePeople(): String = EdgePeople.list(context)
+    @JavascriptInterface fun edgePerson(id: String, mode: String): Boolean = EdgePeople.action(context, id, mode)
+    @JavascriptInterface fun pickEdgePerson() {
+        mainHandler.post { KintoRequestActivity.open(context, KintoRequestActivity.PICK) }
+    }
+
+    @JavascriptInterface fun edgeReadText(): String = runCatching {
+        val clip = context.getSystemService(android.content.ClipboardManager::class.java).primaryClip
+        clip?.getItemAt(0)?.text?.toString().orEmpty()
+    }.getOrDefault("")
+
+    @JavascriptInterface fun edgeCopyText(text: String): Boolean = runCatching {
+        context.getSystemService(android.content.ClipboardManager::class.java)
+            .setPrimaryClip(android.content.ClipData.newPlainText("Kinto", text))
+        true
+    }.getOrDefault(false)
+
+    @JavascriptInterface fun edgeRecentPackages(): String = runCatching {
+        if (!isUsageAccessGranted()) return "[]"
+        val now = System.currentTimeMillis()
+        val stats = context.getSystemService(android.app.usage.UsageStatsManager::class.java)
+        val pkgs = stats.queryAndAggregateUsageStats(now - 86400000L * 7, now).values
+            .filter { it.lastTimeUsed > 0 && it.packageName != context.packageName }
+            .sortedByDescending { it.lastTimeUsed }.take(40).map { it.packageName }
+        JSONArray(pkgs).toString()
+    }.getOrDefault("[]")
+
+    @JavascriptInterface fun screenshotHelp() {
+        mainHandler.post {
+            android.widget.Toast.makeText(context, "Press Power and Volume down together for a screenshot.",
+                android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @JavascriptInterface fun showLauncher() {
+        openSystemIntent { Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    }
+
     private var lastBrightnessPrompt = -5000L
 
     @JavascriptInterface
@@ -370,21 +416,19 @@ class KintoNativeBridge(
      */
     @JavascriptInterface
     fun lockScreen(): Boolean {
-        val policy =
-            context.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
-        val admin = ComponentName(context, KintoDeviceAdminReceiver::class.java)
-        if (policy.isAdminActive(admin)) {
-            policy.lockNow()
-            return true
+        if (!KintoRequestActivity.active(context)) {
+            mainHandler.post { KintoRequestActivity.open(context, KintoRequestActivity.ADMIN) }
+            return false
         }
-        openSystemIntent {
-            Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-                .putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin)
-                .putExtra(
-                    android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                    "Lets Kinto lock your phone when you tap the Lock slice."
-                )
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.getSystemService(android.app.admin.DevicePolicyManager::class.java).lockNow()
+            return true
+        } catch (e: RuntimeException) {
+            mainHandler.post {
+                android.widget.Toast.makeText(context,
+                    "Android blocked Lock. Check Device admin apps in Settings.",
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
         }
         return false
     }
@@ -598,19 +642,9 @@ class KintoNativeBridge(
                 Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            "admin" -> {
-                openSystemIntent {
-                    Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-                        .putExtra(
-                            android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,
-                            ComponentName(context, KintoDeviceAdminReceiver::class.java)
-                        )
-                        .putExtra(
-                            android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                            "Lets Kinto lock your phone when you tap the Lock slice."
-                        )
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
+            "admin" -> mainHandler.post { KintoRequestActivity.open(context, KintoRequestActivity.ADMIN) }
+            "security" -> openSystemIntent {
+                Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
         }
     }

@@ -29,6 +29,7 @@ class MainActivity : Activity() {
     }
 
     private lateinit var webView: WebView
+    private var bridge: KintoNativeBridge? = null
     private var arcPrefsListener:
         android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
 
@@ -110,8 +111,8 @@ class MainActivity : Activity() {
 
         web.addJavascriptInterface(
             KintoNativeBridge(this) { js ->
-                webView.post { webView.evaluateJavascript(js, null) }
-            },
+                web.post { if (web === webView) web.evaluateJavascript(js, null) }
+            }.also { bridge?.stopSensors(); bridge = it },
             "KintoNative"
         )
 
@@ -170,6 +171,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         KintoArcOverlayService.setLauncherForeground(false)
+        bridge?.stopSensors()
         super.onPause()
     }
 
@@ -195,8 +197,9 @@ class MainActivity : Activity() {
             // tab's top, leaving the tab's upper half outside the
             // strip, where the system Back gesture ate the swipe.
             val centerY = verticalPct / 100f * h
+            val panel = prefs.getBoolean("edgePanel", true)
             val rectH = minOf(
-                (200 * density).toInt(),
+                ((if (panel) 144 else 200) * density).toInt(),
                 (lengthDp * density).toInt() + (40 * density).toInt()
             )
             val top = (centerY - rectH / 2f).toInt().coerceIn(0, (h - rectH).coerceAtLeast(0))
@@ -206,9 +209,15 @@ class MainActivity : Activity() {
             } else {
                 android.graphics.Rect(w - stripW, top, w, top + rectH)
             }
-            web.systemGestureExclusionRects = if (side == "both") {
-                listOf(rect, android.graphics.Rect(0, top, stripW, top + rectH))
-            } else listOf(rect)
+            val exclusions = mutableListOf(rect)
+            if (side == "both") exclusions.add(android.graphics.Rect(0, top, stripW, top + rectH))
+            if (panel) {
+                val cy = h * KintoArcOverlayService.panelPercent(verticalPct) / 100
+                val half = (28 * density).toInt()
+                val x = if (side == "left") 0 else w - stripW
+                exclusions.add(android.graphics.Rect(x, cy - half, x + stripW, cy + half))
+            }
+            web.systemGestureExclusionRects = exclusions
         } catch (t: Throwable) {
             // Best-effort — the launcher still works without it.
         }
@@ -223,6 +232,7 @@ class MainActivity : Activity() {
         arcPrefsListener = null
         (webView.parent as? android.view.ViewGroup)?.removeView(webView)
         webView.destroy()
+        bridge?.stopSensors()
         super.onDestroy()
     }
 

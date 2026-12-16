@@ -45,6 +45,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { isNativeShell } from '../utils/nativeBridge';
 import type { AppIconName, InstalledApp, SliceIconType } from '../types/launcher';
 
 interface AppIconGlyphProps {
@@ -114,6 +115,21 @@ export function AppIconGlyph({
   monochromeColor,
   className = '',
 }: AppIconGlyphProps) {
+  if (isNativeShell() && app.id !== 'sudoku' && app.packageName) {
+    return (
+      <span key={app.packageName} className={`relative inline-flex items-center justify-center shrink-0 ${className}`}
+        style={{width: size, height: size}} aria-hidden="true">
+        <span className="hidden">{renderLucideAppIcon(app.iconName, size * 0.8, monochromeColor ?? app.accentFg)}</span>
+        <img key={app.packageName} alt="" loading="lazy" draggable={false}
+          src={`/icons/${encodeURIComponent(app.packageName)}`}
+          style={{width: size, height: size, objectFit: 'contain'}}
+          onError={e => {
+            e.currentTarget.hidden = true;
+            (e.currentTarget.previousElementSibling as HTMLElement).style.display = 'block';
+          }} />
+      </span>
+    );
+  }
   if (monochromeColor) {
     const glyphSize = Math.round(size * 0.74);
     return (

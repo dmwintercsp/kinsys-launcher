@@ -94,6 +94,7 @@ import {
 import { AndroidPhoneStage } from './components/AndroidPhoneStage';
 import { AppearancePanel } from './components/AppearancePanel';
 import { KotlinSourcePanel } from './components/KotlinSourcePanel';
+import { rememberLaunch } from './components/EdgePanel';
 import { MobileSettingsSheet } from './components/MobileSettingsSheet';
 import OnboardingSheet, { isOnboardingComplete } from './components/OnboardingSheet';
 import { RingEditorPanel } from './components/RingEditorPanel';
@@ -488,6 +489,7 @@ export default function App() {
         setInstalledApps(deviceApps(catalog));
         return;
       }
+      rememberLaunch(app.packageName);
       setDrawerOpen(false);
       setRuntime((prev) => ({
         ...prev,
@@ -811,7 +813,8 @@ export default function App() {
     if (target.notificationId && nativeOpenNotification(target.notificationId)) {
       return;
     }
-    if (target.sourcePackage && nativeLaunch(target.sourcePackage)) {
+    if (target.sourcePackage) {
+      if (!nativeLaunch(target.sourcePackage)) showShizukuStatusPill('Notification no longer available');
       return;
     }
     handleLaunchApp(target.app);
@@ -821,7 +824,8 @@ export default function App() {
     if (item.notificationId && nativeOpenNotification(item.notificationId)) {
       return;
     }
-    if (item.sourcePackage && nativeLaunch(item.sourcePackage)) {
+    if (item.sourcePackage) {
+      if (!nativeLaunch(item.sourcePackage)) showShizukuStatusPill('Notification no longer available');
       return;
     }
     const targetApp = appsByIdMap.get(item.appId);
@@ -834,6 +838,7 @@ export default function App() {
     sender?: string;
     notificationId?: string;
     sourcePackage?: string;
+    sourceLabel?: string;
   }) => {
     setParseError(null);
     setIsParsingIncoming(true);
@@ -851,6 +856,7 @@ export default function App() {
           model,
           notificationId: params.notificationId,
           sourcePackage: params.sourcePackage,
+          sourceLabel: params.sourceLabel,
         })
       );
     } catch (err) {
@@ -912,6 +918,7 @@ export default function App() {
             sender: n.title || n.appLabel,
             notificationId: n.id,
             sourcePackage: n.packageName,
+            sourceLabel: n.appLabel,
           });
         }
       } finally {

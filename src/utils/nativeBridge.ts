@@ -19,6 +19,17 @@ import type {
 interface KintoNativeBridge {
   /** JSON array string: [{ packageName, label }] for every launcher app. */
   getInstalledApps(): string;
+  edgeEnabled?(): boolean;
+  setEdgeEnabled?(on: boolean): void;
+  edgeCompass?(on: boolean): void;
+  edgeRecentPackages?(): string;
+  edgeReadText?(): string;
+  edgeCopyText?(text: string): boolean;
+  edgePeople?(): string;
+  edgePerson?(id: string, mode: 'remove' | 'dial' | 'message'): boolean;
+  pickEdgePerson?(): void;
+  showLauncher?(): void;
+  screenshotHelp?(): void;
   /** Launches the app; returns false when the package cannot be launched. */
   launchApp(packageName: string): boolean;
   /** value: 0..1 fraction of system brightness range. */
@@ -770,6 +781,7 @@ export function nativeOpenGrant(
     | 'notifications'
     | 'usage'
     | 'admin'
+    | 'security'
     | 'home'
     | 'overlay'
     | 'audio'

@@ -27,7 +27,8 @@ import type {
   WallpaperOption,
 } from '../types/launcher';
 import { triggerTactileFeedback } from '../utils/haptics';
-import { isNativeShell, type NativeMediaSession } from '../utils/nativeBridge';
+import { EdgePanel } from './EdgePanel';
+import { getKintoNative, isNativeShell, type NativeMediaSession } from '../utils/nativeBridge';
 import { useLocalWeather } from '../utils/weather';
 import { WeatherLayer } from './WeatherLayer';
 import { MediaVisualizer } from './MediaVisualizer';
@@ -221,6 +222,24 @@ export function AndroidPhoneStage({
   mobileSettingsOverlay,
 }: AndroidPhoneStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
+  const [edgeMode, setEdgeMode] = useState<'compact'|'all'|null>(null);
+  const [panelEnabled, setPanelEnabled] = useState(() => getKintoNative()?.edgeEnabled?.() ?? true);
+  const panelDown = useRef<{x:number;y:number}|null>(null);
+  const panelLeft = config.handedness === 'left';
+  React.useLayoutEffect(() => {
+    const open = (e: Event) => {
+      e.preventDefault();
+      setEdgeMode('compact');
+      window.dispatchEvent(new Event('kinsys-packages'));
+    };
+    const refresh = () => setPanelEnabled(getKintoNative()?.edgeEnabled?.() ?? true);
+    if (arcOverlayMode) window.addEventListener('kinsys-edge-panel', open);
+    window.addEventListener('kinsys-edge-enabled', refresh);
+    return () => {
+      window.removeEventListener('kinsys-edge-panel', open);
+      window.removeEventListener('kinsys-edge-enabled', refresh);
+    };
+  }, [arcOverlayMode]);
   const [stageSize, setStageSize] = useState({ width: 384, height: 780 });
   const [pieState, setPieState] = useState<PieInteractionState>(INITIAL_PIE_STATE);
   const [imgFailed, setImgFailed] = useState(false);
@@ -482,7 +501,7 @@ export function AndroidPhoneStage({
 
   const pieClosedAtRef = useRef(-Infinity);
 
-  const closePie = (haptic: 'cancel' | 'confirm' | 'none' = 'cancel') => {
+  const closePie = (haptic: 'cancel' | 'confirm' | 'none' = 'cancel', keepWindow = false) => {
     pieClosedAtRef.current = performance.now();
     dragRef.current.mode = 'none';
     pieStateRef.current = INITIAL_PIE_STATE;
@@ -490,7 +509,7 @@ export function AndroidPhoneStage({
     pointerMotionRef.current = null;
     if (haptic !== 'none') triggerTactileFeedback(haptic, config.hapticsEnabled);
     setPieState(INITIAL_PIE_STATE);
-    onPieClosed?.();
+    if (!keepWindow) onPieClosed?.();
   };
 
   const executeQuickAction = (app: InstalledApp, action: VaneAppQuickAction) => {
@@ -756,6 +775,12 @@ export function AndroidPhoneStage({
       return;
     }
 
+    if (arcOverlayMode && (action.type === 'open-drawer' ||
+        (action.type === 'system-nav' && action.nav === 'all-apps'))) {
+      closePie('confirm', true);
+      setEdgeMode('all');
+      return;
+    }
     closePie('confirm');
 
     // In guided Practice Mode, announce what was picked without navigating away!
@@ -787,6 +812,10 @@ export function AndroidPhoneStage({
         showToast(runtime.autoRotateEnabled ? 'Auto-rotate locked' : 'Auto-rotate on');
         break;
       case 'take-screenshot':
+        if (isNativeShell()) {
+          getKintoNative()?.screenshotHelp?.();
+          break;
+        }
         setScreenshotFlash(true);
         window.setTimeout(() => setScreenshotFlash(false), 200);
         showToast('Screenshot captured');
@@ -801,6 +830,11 @@ export function AndroidPhoneStage({
         onSetAssistantOpen(true);
         break;
       case 'aura-smart': {
+        const item = infomaticStore.priorityItems[0];
+        if (item?.sourcePackage && onOpenBriefItem) {
+          onOpenBriefItem(item);
+          break;
+        }
         const smartApp = appsById.get(action.appId);
         if (smartApp) {
           onLaunchApp(smartApp);
@@ -811,6 +845,7 @@ export function AndroidPhoneStage({
       case 'system-nav': {
         switch (action.nav) {
           case 'home':
+            if (arcOverlayMode) getKintoNative()?.showLauncher?.();
             onCloseApp();
             onSetDrawerOpen(false);
             onSetAssistantOpen(false);
@@ -1441,14 +1476,16 @@ export function AndroidPhoneStage({
       d.moved = true;
     }
 
-    const current = pieStateRef.current;
-    const hit =
+    applyPolarHit(edgeHit(pieStateRef.current, x, y), true, { x, y }, true);
+  };
+
+  const edgeHit = (current: PieInteractionState, x: number, y: number) =>
       config.edgeControlStyle === 'spine'
         ? hitTestSpine(
             { x, y },
             computeSpineLayout({
               anchor: current.anchor,
-              edge: d.edge,
+              edge: current.edge,
               stageWidth: stageSize.width,
               stageHeight: stageSize.height,
               ring1Count: ring1Slices.length,
@@ -1460,7 +1497,7 @@ export function AndroidPhoneStage({
         : hitTestPie({
             anchor: current.anchor,
             touch: { x, y },
-            edge: d.edge,
+            edge: current.edge,
             metrics,
             ring1Count: ring1Slices.length,
             activeSubRingCount: current.activeSubRing?.slices.length ?? 0,
@@ -1468,9 +1505,6 @@ export function AndroidPhoneStage({
             sliderMode: config.sliderMode,
             flickToSelect: config.flickToSelect,
           });
-
-    applyPolarHit(hit, true, { x, y }, true);
-  };
 
   const handleEdgeFanEnd = (e: EdgePoint & { type: string }) => {
     const d = dragRef.current;
@@ -1516,6 +1550,24 @@ export function AndroidPhoneStage({
       }
       closePie('cancel');
       return;
+    }
+
+    // The final MOVE may still be awaiting a React commit. Resolve the
+    // release in the same geometry used to draw the current ring. Never
+    // activate an underlying utility through an open sub-ring or slider.
+    if (!current.activeSubRing && !current.activeSlider && !current.armedQuickActionSlice) {
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (rect) {
+        const hit = edgeHit(current, e.clientX - rect.left, e.clientY - rect.top);
+        if (hit.kind === 'outer') {
+          const slice = activeOuterSlices[hit.index];
+          if (slice) { executeSlice(slice); return; }
+        }
+        if (hit.kind === 'dead-zone' || current.hoveredOuterIndex !== null) {
+          closePie('cancel');
+          return;
+        }
+      }
     }
 
     if (current.activeSlider || current.inDeadZone) {
@@ -2153,6 +2205,32 @@ export function AndroidPhoneStage({
           )}
         </div>
       )}
+
+      {isNativeShell() && !arcOverlayMode && panelEnabled && handlesVisible && !edgeMode &&
+        !mobileSettingsOpen && !drawerOpen && !practiceMode && (
+        <button type="button" aria-label="Open Edge Panel" data-testid="edge-panel-handle"
+          className="absolute z-[61] touch-none h-14 w-[26px] -translate-y-1/2"
+          style={{[panelLeft ? 'left':'right']:0,top:config.handleVerticalPct<54?'78%':'34%'}}
+          onPointerDown={e=>{
+            e.stopPropagation(); panelDown.current={x:e.clientX,y:e.clientY};
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerUp={e=>{
+            e.stopPropagation();
+            const t=panelDown.current; panelDown.current=null; if(!t) return;
+            const dx=(e.clientX-t.x)*(panelLeft?1:-1), dy=Math.abs(e.clientY-t.y);
+            if ((dx>=12 && dx>dy*.55) || (Math.abs(dx)<8 && dy<8)) setEdgeMode('compact');
+          }}
+          onPointerCancel={()=>{panelDown.current=null}}
+          onClick={e=>{if(e.detail===0) setEdgeMode('compact')}}>
+          <EdgeHandleVisual shape="pill" edge={panelLeft?'left':'right'} lengthPx={44}
+            thicknessPx={4} opacity={0.76} accentColor={handleAccent}/>
+        </button>
+      )}
+      {edgeMode && <EdgePanel apps={arcOverlayMode ? apps.filter(a=>a.id!=='sudoku') : apps}
+        pinned={[...config.ring1AppIds,...config.workRingAppIds,...config.mediaRingAppIds]}
+        left={panelLeft} weather={weather} allApps={edgeMode==='all'} launch={onLaunchApp}
+        dismiss={()=>{setEdgeMode(null);onPieClosed?.();}}/>}
 
       {/* Sensu Radial Pie Overlay */}
       <SensuPieFan

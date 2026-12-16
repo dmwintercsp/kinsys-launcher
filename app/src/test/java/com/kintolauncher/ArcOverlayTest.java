@@ -35,6 +35,7 @@ public class ArcOverlayTest {
     @Test public void handleFollowsHomeAndCannotOpenAfterColdRelease() {
         ShadowSettings.setCanDrawOverlays(true);
         var arc = KintoArcOverlayService.Companion;
+        arc.handlePrefs(org.robolectric.RuntimeEnvironment.getApplication()).edit().putBoolean("edgePanel", false).commit();
         arc.setLauncherForeground(true);
         var controller = Robolectric.buildService(KintoArcOverlayService.class).create();
         var service = controller.get();
@@ -65,6 +66,10 @@ public class ArcOverlayTest {
             arc.handlePrefs(service).edit().putString("side", "both").commit();
             arc.setLauncherForeground(false);
             assertEquals(2, windows.getViews().size());
+            arc.handlePrefs(service).edit().putBoolean("edgePanel", true).commit();
+            arc.setLauncherForeground(false);
+            assertEquals(3, windows.getViews().size());
+            assertTrue(shadowOf((WebView) windows.getViews().get(2)).getLastLoadedUrl().endsWith("edge=panel-right"));
             arc.setLauncherForeground(true);
             assertTrue(windows.getViews().isEmpty());
         } finally {

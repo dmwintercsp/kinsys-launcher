@@ -1,3 +1,4 @@
+import { isNativeShell } from '../utils/nativeBridge';
 import React, { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
@@ -495,6 +496,7 @@ export function SensuPieFan({
     if (hoveredOuterIndex !== null && !activeSubRing) {
       const s = outerSlices[hoveredOuterIndex];
       if (!s) return null;
+      if (s.action.type === 'take-screenshot' && isNativeShell()) return 'Screenshot shortcut help';
       if (s.action.type === 'toggle-flashlight') return `Flashlight · ${isTorchOn ? 'On' : 'Off'}`;
       if (s.action.type === 'toggle-dnd') return `Do Not Disturb · ${isDndOn ? 'On' : 'Off'}`;
       if (s.action.type === 'toggle-autorotate')
@@ -1340,7 +1342,7 @@ export function SensuPieFan({
               />
             )}
             <span
-              className={`text-[11px] tabular-nums ${
+              className={`text-[13px] tabular-nums ${
                 fontVariant === 'mono' || palette.monoHud
                   ? 'font-mono font-semibold tracking-[0.1em]'
                   : fontVariant === 'display'

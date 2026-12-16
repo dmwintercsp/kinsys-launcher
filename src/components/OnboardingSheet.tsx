@@ -92,7 +92,7 @@ const GRANT_ROWS: Array<{
     kind: 'admin',
     icon: Lock,
     title: 'Lock phone',
-    detail: 'Optional — lets the Lock slice lock the phone. Requests only the lock permission.',
+    detail: 'Enable force-lock only. If prompted, activate the app under Device admin apps.',
     granted: (g) => g.deviceAdmin,
     optional: true,
   },
@@ -237,6 +237,11 @@ export default function OnboardingSheet({ onClose }: { onClose: () => void }) {
                         <div className="text-sm font-semibold">{row.title}</div>
                         <div className="text-xs leading-snug text-white/55">
                           {row.detail}
+                          {row.kind === 'admin' && !granted && (
+                            <button type="button" className="block py-2 text-cyan-200" onClick={() => nativeOpenGrant('security')}>
+                              Open security settings
+                            </button>
+                          )}
                         </div>
                       </div>
                       {granted ? (

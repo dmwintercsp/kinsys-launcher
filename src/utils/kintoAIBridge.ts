@@ -305,6 +305,7 @@ export function applyParsedIncomingItem(
     model?: string;
     notificationId?: string;
     sourcePackage?: string;
+    sourceLabel?: string;
   }
 ): KintoInfomaticStore {
   const id = meta.id ?? `kinto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -352,20 +353,25 @@ export function applyParsedIncomingItem(
     return store;
   }
 
+  // On Android the retained notification is the supported action.
+  // Classifier guesses (including "None") must never become command labels.
+  const actionLabel = meta.sourcePackage ? 'Open notification' : parsed.actionLabel;
+  const sourceName = meta.sourceLabel || parsed.sender;
   const newPriorityItem: AuraBriefPriorityItem = {
     id,
     appId: parsed.appId,
     emoji: parsed.emoji,
-    category: CATEGORY_LABEL_BY_CLASS[parsed.classification],
+    category: meta.sourcePackage ? (meta.source === 'sms' ? 'Message' : 'Notification') : CATEGORY_LABEL_BY_CLASS[parsed.classification],
     title: parsed.headline,
     summary: parsed.summary,
     timeLabel: parsed.timeLabel,
-    actionToast: `${parsed.actionLabel} · ${parsed.sender}`,
+    actionToast: `${actionLabel} · ${sourceName}`,
     priorityScore: parsed.priorityScore,
     classification: parsed.classification,
-    actionLabel: parsed.actionLabel,
+    actionLabel,
     notificationId: meta.notificationId,
     sourcePackage: meta.sourcePackage,
+    sourceLabel: meta.sourceLabel,
   };
 
   // Place the newly parsed item ahead of older ties, then sort descending by priorityScore
@@ -380,7 +386,7 @@ export function applyParsedIncomingItem(
       outcome: 'surfaced',
       classification: parsed.classification,
       shieldCategory: 'None',
-      actionLabel: parsed.actionLabel,
+      actionLabel,
       headline: parsed.headline,
       reason: parsed.reason,
       shieldTier: meta.shieldTier,

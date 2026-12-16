@@ -125,3 +125,14 @@ test('getAuraBriefSummary returns Right-Now header, 5 silenced texts, Free/Pro d
   assert.equal(freeBrief.priorityItems[1].title, 'Package arriving by 3:15 PM');
   assert.equal(freeBrief.priorityItems[2].title, 'Unread text from Krissy');
 });
+
+test('a source package wins over AI app guesses even when the app is pinned', () => {
+  const app = INSTALLED_APPS.find(a => a.id === 'messages')!;
+  const source = { ...getAuraBriefSummary('free',false).priorityItems[0],
+    appId: 'calendar', sourcePackage: app.packageName, actionLabel: 'None' };
+  const sats = resolveContextSatellites([app.id], INSTALLED_APPS, 2, [source,source]);
+  assert.equal(sats.length, 1);
+  assert.equal(sats[0].app, app);
+  assert.equal(sats[0].actionPill, 'Open notification');
+  assert.notEqual(sats[0].contextLabel, 'Urgent Reply');
+});

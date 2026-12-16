@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { isNativeShell, nativeGetGrantStatus, nativeOpenGrant } from '../utils/nativeBridge';
+import { getKintoNative, isNativeShell, nativeGetGrantStatus, nativeOpenGrant } from '../utils/nativeBridge';
 
 import {
   ArrowDown,
@@ -102,9 +102,10 @@ const MOBILE_MOTION_OPTIONS: { id: PieMotionStyle; label: string }[] = [
 ];
 
 function ArcOverlayPermission() {
-  const [granted, setGranted] = useState(false);
+  const [enabled, setEnabled] = useState(() => getKintoNative()?.edgeEnabled?.() ?? true);
+  const [grants, setGrants] = useState(nativeGetGrantStatus);
   useEffect(() => {
-    const refresh = () => setGranted(nativeGetGrantStatus()?.overlay === true);
+    const refresh = () => setGrants(nativeGetGrantStatus());
     refresh();
     window.addEventListener('kinsys-packages', refresh);
     window.addEventListener('focus', refresh);
@@ -114,11 +115,26 @@ function ArcOverlayPermission() {
     };
   }, []);
   return (
+    <>
+    <button type="button" aria-pressed={enabled} onClick={()=>{
+      getKintoNative()?.setEdgeEnabled?.(!enabled);
+      setEnabled(!enabled);
+      window.dispatchEvent(new Event('kinsys-edge-enabled'));
+    }} className="flex w-full items-center justify-between p-3 text-left text-xs font-medium text-slate-200">
+      Edge Panel handle
+      <span className="text-[#9EC5FE]">{enabled ? 'On' : 'Off'}</span>
+    </button>
     <button type="button" onClick={() => nativeOpenGrant('overlay')}
       className="flex w-full items-center justify-between p-3 text-left text-xs font-medium text-slate-200">
       Arc over other apps
-      <span className="text-[#9EC5FE]">{granted ? 'Allowed · Manage' : 'Allow'}</span>
+      <span className="text-[#9EC5FE]">{grants?.overlay ? 'Allowed · Manage' : 'Allow'}</span>
     </button>
+    <button type="button" onClick={() => nativeOpenGrant(grants?.deviceAdmin ? 'security' : 'admin')}
+      className="flex w-full items-center justify-between p-3 text-left text-xs font-medium text-slate-200">
+      Lock phone
+      <span className="text-[#9EC5FE]">{grants?.deviceAdmin ? 'Enabled · Manage' : 'Enable'}</span>
+    </button>
+    </>
   );
 }
 

@@ -8,7 +8,25 @@ import java.io.ByteArrayInputStream
 
 /** Every WebView with device privileges is restricted to our bundled document.
  * The optional weather fetch is data only. No external documents or frames. */
-internal open class LauncherPage(context: Context) : WebViewClient() {
+internal open class LauncherPage(private val context: Context) : WebViewClient() {
+    // Icons are fetched on WebView's resource threads only when visible.
+    // No bitmap work or base64 payload in getInstalledApps().
+    private val icons = android.util.LruCache<String, ByteArray>(128)
+    private fun appIcon(pkg: String): WebResourceResponse {
+        if (!pkg.matches(Regex("[a-zA-Z0-9_.]+"))) return blocked()
+        val bytes = icons.get(pkg) ?: runCatching {
+            val icon = context.packageManager.getApplicationIcon(pkg)
+            val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+            icon.setBounds(0, 0, 96, 96)
+            icon.draw(android.graphics.Canvas(bitmap))
+            val output = java.io.ByteArrayOutputStream()
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output)
+            bitmap.recycle()
+            output.toByteArray().also { icons.put(pkg, it) }
+        }.getOrNull() ?: return blocked()
+        return WebResourceResponse("image/png", null, ByteArrayInputStream(bytes))
+    }
+
     private val loader = WebViewAssetLoader.Builder()
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
         .build()
@@ -31,6 +49,9 @@ internal open class LauncherPage(context: Context) : WebViewClient() {
         }
         val path = uri.path ?: return blocked()
         if (".." in path.split('/') || '\\' in path) return blocked()
+        if (path.startsWith("/icons/") && !request.isForMainFrame) {
+            return appIcon(path.removePrefix("/icons/"))
+        }
         val resource = when {
             path.startsWith("/assets/www/") -> uri
             path.startsWith("/src/assets/") || path.startsWith("/assets/") ->
