@@ -136,3 +136,28 @@ test('a source package wins over AI app guesses even when the app is pinned', ()
   assert.equal(sats[0].actionPill, 'Open notification');
   assert.notEqual(sats[0].contextLabel, 'Urgent Reply');
 });
+
+test('automatic AURA keeps four installed apps with empty, duplicate or stale predictions', () => {
+  const c = DEFAULT_LAUNCHER_CONFIG;
+  const favorites = c.ring1AppIds;
+  const automatic = resolvePinnedAnchors(c, INSTALLED_APPS, 4, []);
+  assert.deepEqual(automatic.slice(0,3).map(a => a.app.id), favorites);
+  assert.equal(new Set(automatic.map(a => a.app.id)).size,4);
+  const fourth = automatic[3].app;
+  const next = resolvePinnedAnchors(c,INSTALLED_APPS,4,[...favorites,'missing',fourth.id],[fourth.packageName]);
+  assert.equal(next.length,4);
+  assert.ok(next.every(a=>a.app.packageName !== fourth.packageName));
+  const learned = resolvePinnedAnchors(c, INSTALLED_APPS,4,[favorites[0],next[3].app.id]);
+  assert.equal(learned[3].app.id, next[3].app.id);
+  const manual = resolvePinnedAnchors({...c,auraPins:[fourth.id]}, INSTALLED_APPS,4,[]);
+  assert.deepEqual(manual.map(a => a.app.id),[fourth.id]);
+});
+
+test('automatic pins exhaust available launcher apps before the bundled game', () => {
+  const apps = INSTALLED_APPS.filter(app=>app.id!=='sudoku').slice(0,4);
+  const sudoku = INSTALLED_APPS.find(app=>app.id==='sudoku')!;
+  const c = {...DEFAULT_LAUNCHER_CONFIG,ring1AppIds:[],workRingAppIds:[],mediaRingAppIds:[]};
+  const pins = resolvePinnedAnchors(c,[sudoku,...apps],4,[]);
+  assert.deepEqual(pins.map(a=>a.app.id),apps.map(a=>a.id));
+  assert.equal(resolvePinnedAnchors(c,apps.slice(0,2),4,[]).length,2);
+});

@@ -154,7 +154,7 @@ export default function OnboardingSheet({ onClose }: { onClose: () => void }) {
   const isLast = step === STEP_TITLES.length - 1;
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-[#07090D]/80 backdrop-blur-md">
+    <div className="home-page fixed inset-0 z-[120] flex items-end sm:items-center justify-center bg-[#07090D]/80 backdrop-blur-md">
       <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-white/10 bg-[#10131A]/95 text-white shadow-2xl">
         <div className="flex items-center justify-between px-6 pt-5">
           <div className="flex items-center gap-1.5">

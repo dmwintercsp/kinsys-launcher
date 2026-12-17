@@ -29,6 +29,7 @@ class MainActivity : Activity() {
             "https://appassets.androidplatform.net/assets/www/index.html"
     }
 
+    private var homeInsets = androidx.core.graphics.Insets.NONE
     private var settingsPending = false
     private var pageLoaded = false
     private lateinit var webView: WebView
@@ -49,6 +50,14 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         window.setBackgroundDrawable(ColorDrawable(0x00000000))
+        // The React contrast gradient reaches behind both Android bars.
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30)
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
@@ -104,12 +113,17 @@ class MainActivity : Activity() {
         }
 
         web.configureLauncher()
-        // WebView ignores content padding on some releases. Size its parent instead.
-        val content = findViewById<android.view.View>(android.R.id.content)
-        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+        // Let the wallpaper and its React shading fill the window. Only controls
+        // are inset. Send the union in physical pixels, including a visible IME.
+        ViewCompat.setOnApplyWindowInsetsListener(web) { _, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
                 WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            if (safe != homeInsets && web === webView) {
+                homeInsets = safe
+                bridge?.homeInsets = safe
+                if (pageLoaded) signal("kinsys-insets")
+                applyMainGestureExclusion()
+            }
             WindowInsetsCompat.CONSUMED
         }
         web.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyMainGestureExclusion() }
@@ -117,7 +131,7 @@ class MainActivity : Activity() {
         web.addJavascriptInterface(
             KintoNativeBridge(this) { js ->
                 web.post { if (web === webView) web.evaluateJavascript(js, null) }
-            }.also { bridge?.stopSensors(); bridge = it },
+            }.also { bridge?.stopSensors(); it.homeInsets = homeInsets; bridge = it },
             "KintoNative"
         )
 
@@ -131,6 +145,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 if (view !== webView) return
                 pageLoaded = true
+                signal("kinsys-insets")
                 if (settingsPending) {
                     settingsPending = false
                     signal("kinsys-settings")
@@ -213,28 +228,33 @@ class MainActivity : Activity() {
             // that same point — an earlier version treated it as the
             // tab's top, leaving the tab's upper half outside the
             // strip, where the system Back gesture ate the swipe.
-            val centerY = verticalPct / 100f * h
+            val safe = homeInsets
+            val usable = (h - safe.top - safe.bottom).coerceAtLeast(0)
+            val centerY = safe.top + verticalPct / 100f * usable
             val rectH = minOf(
                 (200 * density).toInt(),
                 (lengthDp * density).toInt() + (40 * density).toInt()
             )
             val top = (centerY - rectH / 2f).toInt().coerceIn(0, (h - rectH).coerceAtLeast(0))
             val stripW = (44 * density).toInt()
+            val leftEnd = (safe.left + stripW).coerceAtMost(w)
+            val rightStart = (w - safe.right - stripW).coerceAtLeast(0)
             val rect = if (side == "left") {
-                android.graphics.Rect(0, top, stripW, top + rectH)
+                android.graphics.Rect(0, top, leftEnd, top + rectH)
             } else {
-                android.graphics.Rect(w - stripW, top, w, top + rectH)
+                android.graphics.Rect(rightStart, top, w, top + rectH)
             }
             val exclusions = mutableListOf<android.graphics.Rect>()
             if (prefs.getBoolean("arcEnabled", true)) {
                 exclusions.add(rect)
-                if (side == "both") exclusions.add(android.graphics.Rect(0, top, stripW, top + rectH))
+                if (side == "both") exclusions.add(android.graphics.Rect(0, top, leftEnd, top + rectH))
             }
             if (prefs.getBoolean("panelEnabled", false)) {
-                val y = KintoArcOverlayService.panelY(verticalPct) * h / 100
+                val y = safe.top + KintoArcOverlayService.panelY(verticalPct) * usable / 100
                 val half = (32 * density).toInt()
-                val left = if (prefs.getString("panelSide", "left") == "left") 0 else w - stripW
-                exclusions.add(android.graphics.Rect(left, y - half, left + stripW, y + half))
+                val left = prefs.getString("panelSide", "left") == "left"
+                exclusions.add(android.graphics.Rect(if (left) 0 else rightStart, y - half,
+                    if (left) leftEnd else w, y + half))
             }
             web.systemGestureExclusionRects = exclusions
         } catch (t: Throwable) {

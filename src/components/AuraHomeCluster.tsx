@@ -130,9 +130,9 @@ export function AuraHomeCluster({
   });
 
   // Resolve 4 Pinned Anchors from Inner Ring apps & N strictly deduplicated live-context items
-  const {suggestions} = useKinto();
-  const pinnedAnchors = useMemo(() => resolvePinnedAnchors(config, apps, 4, isNativeShell() ? suggestions.map(s => s.app.id) : undefined).map(anchor =>
-    isNativeShell() ? { ...anchor, actionPill: `Open ${anchor.app.label}` } : anchor), [config, apps, suggestions]);
+  const {suggestions, memory} = useKinto();
+  const pinnedAnchors = useMemo(() => resolvePinnedAnchors(config, apps, 4, isNativeShell() ? suggestions.map(s => s.app.id) : undefined, memory.hidden).map(anchor =>
+    isNativeShell() ? { ...anchor, actionPill: `Open ${anchor.app.label}` } : anchor), [config, apps, suggestions, memory.hidden]);
   const pinnedAnchorIds = useMemo(() => pinnedAnchors.map((a) => a.app.id), [pinnedAnchors]);
   const contextSatellites = useMemo(
     () =>
@@ -510,7 +510,7 @@ export function AuraHomeCluster({
     config.artifactPlacement === 'docked'
       ? 'absolute inset-x-0 bottom-[70px] z-[22] flex flex-col items-center justify-end pointer-events-none'
       : config.artifactPlacement === 'top-ambient'
-        ? 'absolute inset-x-0 top-[54px] z-[22] flex flex-col items-center justify-start pointer-events-none'
+        ? 'absolute inset-x-0 top-[62px] z-[22] flex flex-col items-center justify-start pointer-events-none'
         : 'absolute inset-x-0 top-1/2 -translate-y-1/2 z-[22] flex flex-col items-center pointer-events-none';
 
   // Clamp the floating 3-word AI action pill horizontally so it never clips off the phone edge
@@ -585,8 +585,7 @@ export function AuraHomeCluster({
 
           {/* 4 Pinned Anchor Slots (Inner Ring Apps) in an Ergonomic Arc Above AURA
               Idle: 80% opacity · Press & Hold: 100% focus */}
-          {!isTopPlacement &&
-            pinnedAnchors.map((anchor) => {
+          {pinnedAnchors.map((anchor) => {
               const isSnapped = snappedTarget?.id === `anchor-${anchor.app.id}`;
               return (
                 <button

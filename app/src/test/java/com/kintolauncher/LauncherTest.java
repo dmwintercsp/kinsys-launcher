@@ -74,6 +74,31 @@ public class LauncherTest {
         }
     }
 
+    @Test public void wallpaperReachesBothBarsWhileControlsRespectTheKeyboard() {
+        var home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        try (var controller = Robolectric.buildActivity(MainActivity.class, home).setup()) {
+            var activity = controller.get();
+            ViewGroup content = activity.findViewById(android.R.id.content);
+            WebView web = (WebView) content.getChildAt(0);
+            var bridge = (KintoNativeBridge) shadowOf(web).getJavascriptInterface("KintoNative");
+            web.getWebViewClient().onPageFinished(web, shadowOf(web).getLastLoadedUrl());
+            var bars = new android.view.WindowInsets.Builder()
+                .setInsets(android.view.WindowInsets.Type.systemBars(), android.graphics.Insets.of(8,66,4,24))
+                .setVisible(android.view.WindowInsets.Type.systemBars(),true);
+            web.dispatchApplyWindowInsets(bars.build());
+            assertEquals("[66,4,24,8]",bridge.getHomeInsets());
+            assertTrue(shadowOf(web).getLastEvaluatedJavascript().contains("kinsys-insets"));
+            assertEquals(0,content.getPaddingTop());
+            assertEquals(0,content.getPaddingBottom());
+            assertFalse(activity.getWindow().isStatusBarContrastEnforced());
+            assertFalse(activity.getWindow().isNavigationBarContrastEnforced());
+            web.dispatchApplyWindowInsets(bars.setInsets(android.view.WindowInsets.Type.ime(),
+                android.graphics.Insets.of(0,0,0,520)).setVisible(android.view.WindowInsets.Type.ime(),true).build());
+            assertEquals("[66,4,520,8]",bridge.getHomeInsets());
+            assertEquals(0,web.getPaddingBottom());
+        }
+    }
+
     @Test public void homeHostsLocalWebAppAndDeviceBridge() throws Exception {
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
         try (var controller = Robolectric.buildActivity(MainActivity.class, home).setup()) {

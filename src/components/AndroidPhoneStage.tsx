@@ -403,8 +403,23 @@ export function AndroidPhoneStage({
   }, [practiceMode]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 15_000);
-    return () => window.clearInterval(timer);
+    let timer: number;
+    const syncClock = () => {
+      window.clearTimeout(timer);
+      const current = new Date();
+      setNow(current);
+      timer = window.setTimeout(syncClock, 60_000 - current.getTime() % 60_000);
+    };
+    syncClock();
+    window.addEventListener('kinsys-resume', syncClock);
+    window.addEventListener('kinsys-home', syncClock);
+    document.addEventListener('visibilitychange', syncClock);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('kinsys-resume', syncClock);
+      window.removeEventListener('kinsys-home', syncClock);
+      document.removeEventListener('visibilitychange', syncClock);
+    };
   }, []);
 
   useEffect(() => {
@@ -1895,11 +1910,12 @@ export function AndroidPhoneStage({
 
       {/* Keep the translucent contrast scrim on Home only. */}
       {!arcOverlayMode && <div
-        className="absolute inset-0 pointer-events-none transition-all duration-300"
+        data-testid="home-shading"
+        className={`${isNativeShell() ? 'fixed' : 'absolute'} inset-0 pointer-events-none`}
         style={{
           background: practiceMode
             ? 'linear-gradient(180deg, #0E1520 0%, #0A1019 100%)'
-            : runtime.darkThemeEnabled
+            : isNativeShell() || runtime.darkThemeEnabled
               ? 'linear-gradient(180deg, rgba(6,8,14,0.62) 0%, rgba(6,8,14,0.16) 36%, rgba(6,8,14,0.12) 72%, rgba(6,8,14,0.68) 100%)'
               : 'linear-gradient(180deg, rgba(226,232,240,0.22) 0%, rgba(248,250,252,0.06) 36%, rgba(15,23,42,0.16) 72%, rgba(15,23,42,0.52) 100%)',
         }}
@@ -2023,7 +2039,7 @@ export function AndroidPhoneStage({
         </div>
       ) : (
         <div className="relative z-10 px-6 pt-2"
-          style={config.artifactEnabled && config.artifactPlacement === 'top-ambient' ? { paddingTop: 174 } : undefined}>
+          style={config.artifactEnabled && config.artifactPlacement === 'top-ambient' ? { paddingTop: 182 } : undefined}>
           {/* Unobtrusive Top-Left '🧪' Live Context Simulator Pill */}
           {!isNativeShell() && homeScreenVisible && (
             <div className="mb-2 flex items-center justify-start">

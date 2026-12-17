@@ -199,15 +199,24 @@ export function resolvePinnedAnchors(
   config: Pick<LauncherConfig, 'ring1AppIds' | 'workRingAppIds' | 'mediaRingAppIds'> & { auraPins?: string[] | null },
   apps: InstalledApp[],
   maxCount = 4,
-  learned?: string[]
+  learned?: string[],
+  excludedPackages: readonly string[] = []
 ): AuraPinnedAnchor[] {
   const byId = new Map(apps.map((app) => [app.id, app]));
   const chosen: InstalledApp[] = [];
   const used = new Set<string>();
 
+  // Empty, stale or duplicate recommendations must not leave an empty
+  // automatic slot. Explicit pins (including an empty list) stay exact.
+  const hidden = new Set(excludedPackages);
+  const favorites = new Set(config.ring1AppIds);
   const candidateIds = config.auraPins ?? [
-    ...config.ring1AppIds,
-    ...(learned ?? [...config.workRingAppIds, ...config.mediaRingAppIds, ...apps.map(a => a.id)]),
+    ...favorites,
+    ...(learned ?? []),
+    ...config.workRingAppIds,
+    ...config.mediaRingAppIds,
+    ...apps.filter(app => app.id !== 'sudoku').map(app => app.id),
+    'sudoku',
   ];
 
   for (const id of candidateIds) {
@@ -215,6 +224,7 @@ export function resolvePinnedAnchors(
     if (used.has(id)) continue;
     const app = byId.get(id);
     if (!app) continue;
+    if (config.auraPins == null && !favorites.has(id) && hidden.has(app.packageName)) continue;
     used.add(id);
     chosen.push(app);
   }

@@ -586,7 +586,7 @@ export function SudokuCleanApp({
 
   return (
     <div
-      className="absolute inset-0 z-30 flex flex-col select-none transition-colors duration-200 overflow-hidden"
+      className="home-page absolute inset-0 z-30 flex flex-col select-none transition-colors duration-200 overflow-hidden"
       style={{
         backgroundColor: theme.bg,
         color: theme.text,

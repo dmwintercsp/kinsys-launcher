@@ -684,3 +684,22 @@ input[type='range'].sudoku-clean-slider::-webkit-slider-thumb:hover {
     animation: none;
   }
 }
+
+/* Place controls inside the safe rectangle while full-page backgrounds,
+   including the Home scrim, extend all the way under both system bars. */
+html[data-native]:not([data-surface]) :is(.home-workspace, .home-page, .ks-shell) {
+  padding: var(--home-insets, 0px);
+}
+html[data-native]:not([data-surface]) :is(.home-page, .ks-shell) {
+  position: fixed;
+  inset: 0;
+}
+
+/* Respond to the available area after keyboard and display insets. */
+html[data-native] .app-drawer { container: drawer / size; }
+html[data-native] .drawer-heading { padding-top: 12px; }
+@container drawer (max-height: 340px) {
+  .drawer-tools, .drawer-filters { display: none; }
+  .drawer-heading { padding-block: 4px; }
+  .drawer-search { padding-bottom: 6px; }
+}

@@ -36,6 +36,11 @@ class KintoNativeBridge(
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
+    @Volatile internal var homeInsets = androidx.core.graphics.Insets.NONE
+
+    @JavascriptInterface
+    fun getHomeInsets(): String = homeInsets.let { "[${it.top},${it.right},${it.bottom},${it.left}]" }
+
     @JavascriptInterface
     fun getInstalledApps(): String {
         val pm = context.packageManager

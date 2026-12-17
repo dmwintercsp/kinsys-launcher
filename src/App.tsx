@@ -1065,7 +1065,7 @@ export default function App() {
         style={rootArcThemeVars}
         className="w-full h-[100dvh] bg-[#0B0D12] overflow-hidden"
       >
-        <main className="w-full h-full">{phoneStage}</main>
+        <main className="home-workspace w-full h-full">{phoneStage}</main>
         {onboardingOpen && (
           <OnboardingSheet onClose={() => setOnboardingOpen(false)} />
         )}

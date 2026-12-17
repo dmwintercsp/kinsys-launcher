@@ -144,13 +144,13 @@ export function OneHandAppDrawer({
       onPointerMove={handleDrawerPointerMove}
       onPointerUp={handleDrawerPointerEnd}
       onPointerCancel={handleDrawerPointerEnd}
-      className="absolute inset-0 z-30 flex flex-col bg-[#0A0D14]/94 backdrop-blur-xl text-white"
+      className="home-page app-drawer absolute inset-0 z-30 flex flex-col bg-[#0A0D14]/94 backdrop-blur-xl text-white"
       role="dialog"
       aria-label="One-Handed App Drawer"
       data-testid="app-drawer"
     >
       {/* Top quiet header */}
-      <div className="flex items-center justify-between px-5 pt-10 pb-3 border-b border-white/10">
+      <div className="drawer-heading flex items-center justify-between px-5 pt-10 pb-3 border-b border-white/10">
         <div>
           <h2 className="text-base font-semibold tracking-tight text-white">All Apps</h2>
           <p className="text-xs text-slate-400 tabular-nums">
@@ -342,7 +342,7 @@ export function OneHandAppDrawer({
 
       {/* Thumb-Zone Category Filter (sits with the search field, where
           the thumb already lives — never at the top of the screen) */}
-      {config.showCategories && <div className="px-4 pt-2.5 pb-1 bg-[#0A0D14] border-t border-white/10">
+      {config.showCategories && <div className="drawer-filters px-4 pt-2.5 pb-1 bg-[#0A0D14] border-t border-white/10">
         <div
           className="flex gap-1.5 overflow-x-auto sensu-scroll pb-1"
           role="tablist"
@@ -372,7 +372,7 @@ export function OneHandAppDrawer({
           })}
         </div>
       </div>}
-      {!query && <div className="grid grid-cols-4 px-3 py-1 bg-[#0A0D14]" aria-label="Kinto tools">
+      {!query && <div className="drawer-tools grid grid-cols-4 px-3 py-1 bg-[#0A0D14]" aria-label="Kinto tools">
         {KINTO_TOOLS.map(tool => <button key={tool} onClick={() => onTool(tool)}
           type="button" className="flex flex-col items-center justify-center gap-1 min-h-12 text-[11px] capitalize text-slate-200">
           <SliceSymbol iconType={tool} size={17} color="#b8d6fc"/>{tool}
@@ -380,7 +380,7 @@ export function OneHandAppDrawer({
       </div>}
 
       {/* Bottom-Anchored Search Field (Always Inside Thumb Zone) */}
-      <div className="px-4 pt-1 pb-5 bg-[#0A0D14]">
+      <div className="drawer-search px-4 pt-1 pb-5 bg-[#0A0D14]">
         <label htmlFor="sensu-drawer-search" className="sr-only">
           Search installed apps
         </label>

@@ -139,7 +139,7 @@ export function SettingsPage({page, config:c, update, apps, navigate, reset, chi
   page: Page; reset:()=>void; children?:ReactNode;
 }) {
   const [confirm, setConfirm] = useState(false);
-  const {suggestions} = useKinto();
+  const {suggestions, memory} = useKinto();
   const toggle = (key: keyof LauncherConfig, label: string, detail?:string) =>
     <Toggle label={label} detail={detail} checked={Boolean(c[key])} change={()=>update({[key]: !c[key]})}/>;
   const range = (key:'artifactFluidity'|'artifactStarDensity', label:string, min:number, max:number) =>
@@ -177,11 +177,11 @@ export function SettingsPage({page, config:c, update, apps, navigate, reset, chi
         <h3>Motion and light</h3>
         <div className="ks-group">{range('artifactFluidity','Fluidity',50,150)}{range('artifactStarDensity','Star density',0,100)}</div>
         <h3>Pinned apps</h3>
-        <p>{c.artifactPlacement==='top-ambient' ? 'Switch to Lower Dock or Center to show pins.' : 'Choose up to four apps to sit around AURA.'}</p>
+        <p>Choose up to four apps to sit around AURA.</p>
         <div className="ks-group"><Toggle checked={c.auraPins===null} label="Use automatic pins"
-          detail="Keep favorites first. Fill open slots as Kinto learns your routine."
+          detail="Keep favorites first. Use suggestions and installed apps to fill all four slots."
           change={()=>update({auraPins:c.auraPins===null ? [] : null})}/></div>
-        {c.auraPins===null ? <div className="ks-row">{resolvePinnedAnchors(c,apps,4,isNativeShell() ? suggestions.map(s=>s.app.id) : undefined).map(({app})=>
+        {c.auraPins===null ? <div className="ks-row">{resolvePinnedAnchors(c,apps,4,isNativeShell() ? suggestions.map(s=>s.app.id) : undefined, memory.hidden).map(({app})=>
           <AppIconGlyph app={app} key={app.id} size={32}/>)}</div> :
           <AppPicker apps={apps} ids={c.auraPins} max={4} change={auraPins=>update({auraPins})}/>}
       </>}
