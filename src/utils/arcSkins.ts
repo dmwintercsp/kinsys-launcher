@@ -10,6 +10,7 @@ export type ArcSkinCategory = 'core' | 'universe';
 export type ArcSkinSubcategory = 'core' | 'games' | 'apps';
 
 export type CoreArcSkinId =
+  | 'graphite'
   | 'glass'
   | 'star-dust'
   | 'monolith'
@@ -48,6 +49,7 @@ export type ArcSliceTopology =
   | 'squircle-cards';
 
 export type ArcSurfaceMaterial =
+  | 'graphite'
   | 'frosted-glass'
   | 'opalescent-liquid'
   | 'matte-monolith'
@@ -165,8 +167,34 @@ export interface ResolvedArcSurface {
 
 export const ARC_SKINS: Record<ArcSkinId, ArcSkinConfig> = {
   // =========================================================================
-  // CORE STRUCTURAL SKINS (6)
+  // CORE STRUCTURAL SKINS (7)
   // =========================================================================
+  graphite: {
+    id: 'graphite',
+    name: 'Graphite',
+    category: 'core',
+    subcategory: 'core',
+    inspiration: 'Kinto Core',
+    tagline: 'Charcoal tiles and dotted controls over a clear background',
+    sliceTopology: 'segmented-wedges',
+    surfaceMaterial: 'graphite',
+    sliderTrackStyle: 'dot-matrix',
+    outerButtonShape: 'arc-pills',
+    universeEffect: 'none',
+    telemetryStyle: 'clean',
+    fontVariant: 'sans',
+    wedgeGapDeg: 2.8,
+    outerGapDeg: 1.7,
+    wedgeCornerRadius: 10,
+    outerCornerRadius: 11,
+    wedgeStrokeWidth: 0,
+    wedgeActiveStrokeWidth: 0,
+    dotCount: 32,
+    blockCount: 10,
+    showRadialTicks: false,
+    monochromeIcons: false,
+    scrimBlurPx: 0,
+  },
   glass: {
     id: 'glass',
     name: 'Glass',
@@ -589,6 +617,7 @@ export const ARC_SKINS: Record<ArcSkinId, ArcSkinConfig> = {
 };
 
 export const CORE_ARC_SKINS: ArcSkinConfig[] = [
+  ARC_SKINS.graphite,
   ARC_SKINS.glass,
   ARC_SKINS['star-dust'],
   ARC_SKINS.monolith,
@@ -621,7 +650,7 @@ export const ARC_SKIN_LIST: ArcSkinConfig[] = [...CORE_ARC_SKINS, ...UNIVERSE_AR
 
 export const VALID_ARC_SKINS: ArcSkinId[] = ARC_SKIN_LIST.map((s) => s.id);
 
-export const DEFAULT_ARC_SKIN: ArcSkinId = 'glass';
+export const DEFAULT_ARC_SKIN: ArcSkinId = 'graphite';
 
 /** Maps legacy skin IDs from older saved configs onto the new 12-skin catalog. */
 export const LEGACY_SKIN_MIGRATION: Record<string, ArcSkinId> = {
@@ -1222,7 +1251,23 @@ export function resolveArcSkinSurface(
         previewBg: isLight ? '#CFD4DF' : '#141518',
       };
 
-    // Glass (Default): Frosted translucent tinted glass capsules + themed specular rim + pill sliders
+    case 'graphite': {
+      const accent = palette.graphiteAccent ?? primary;
+      return {
+        skin, primaryColor: accent, secondaryColor: accent,
+        wedgeFill: 'rgba(33,35,41,.97)', wedgeSubFill: '#23262C', wedgeHoverFill: accent,
+        outerFill: 'rgba(26,28,34,.96)', outerToggleOnFill: '#F7F8FA', outerToggleOnIcon: '#17191E',
+        outerHoverFill: accent, iconColor: '#F8F9FB',
+        iconHoverColor: palette.graphiteAccent ? '#FFFFFF' : palette.iconHoverColor,
+        pivotFill: 'rgba(15,17,21,.98)', pivotText: '#FFFFFF', pivotStroke: 'transparent',
+        wedgeActiveStroke: 'transparent', wedgeStroke: 'transparent', outerStroke: 'transparent',
+        dividerStroke: 'transparent', borderColor: '#AAAAAF', glowColor: 'transparent',
+        brightnessStart: '#FFFFFF', volumeStart: '#FFFFFF', brightnessEnd: '#FFFFFF', volumeEnd: '#FFFFFF',
+        sliderTrackBg: '#101217', sliderTrackBorder: 'transparent',
+        hudBg: '#FAFAFA', hudText: '#14161A', hudBorder: 'transparent', previewBg: '#080C16',
+      };
+    }
+    // Glass: Frosted translucent tinted glass capsules + themed specular rim + pill sliders
     case 'frosted-glass':
     default:
       return {

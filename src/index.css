@@ -127,18 +127,36 @@ input[type='range'].sudoku-clean-slider::-webkit-slider-thumb:hover {
 }
 
 @keyframes sensuRadialBloom {
-  0% {
-    opacity: 0;
-    transform: scale(0.32);
-  }
-  70% {
-    opacity: 1;
-    transform: scale(1.02);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
+  from { opacity: 0; transform: scale(.62, .38); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.arc-readout {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  color: #14161a;
+  background: #fafafa;
+  padding: 7px 16px;
+  border-radius: 24px;
+  font: 600 14px/20px system-ui, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 3px 16px #0003;
+  animation: sensuHudDrop 118ms ease-out both;
+}
+
+[data-graphite="true"] [data-testid="vane-bloom-container"] {
+  filter: drop-shadow(0 3px 6px rgb(0 0 0 / .25));
+}
+[data-graphite="true"] button {
+  transition-duration: 85ms;
+}
+[data-graphite="true"] [aria-label="Cancel Arc"] span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes sensuFanSweepRight {
@@ -216,21 +234,21 @@ input[type='range'].sudoku-clean-slider::-webkit-slider-thumb:hover {
 }
 
 .sensu-scrim-enter {
-  animation: sensuScrimFade 420ms ease-out both;
+  animation: sensuScrimFade 90ms ease-out both;
 }
 
 .sensu-bloom-enter {
-  animation: sensuRadialBloom 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuRadialBloom 155ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .sensu-sweep-enter-right {
-  animation: sensuFanSweepRight 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuFanSweepRight 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .sensu-sweep-enter-left {
-  animation: sensuFanSweepLeft 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuFanSweepLeft 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
@@ -245,11 +263,11 @@ input[type='range'].sudoku-clean-slider::-webkit-slider-thumb:hover {
 }
 
 .sensu-hud-enter {
-  animation: sensuHudDrop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuHudDrop 130ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .sensu-slice-stagger {
-  animation: sensuSlicePop 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sensuSlicePop 145ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* The exit runs on the parent. Freeze the entrance at its current
@@ -260,20 +278,18 @@ input[type='range'].sudoku-clean-slider::-webkit-slider-thumb:hover {
   pointer-events: none !important;
 }
 
+/* Fold the existing, paused frame toward the same pivot the thumb opened.
+   The outer wrapper owns exit so an interrupted entrance never restarts. */
 @keyframes sensuCollapseExit {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.9);
-  }
+  0%   { opacity: 1; transform: scale(1); }
+  35%  { opacity: .94; transform: scale(.92, .81); }
+  100% { opacity: 0; transform: scale(.38, .13); }
 }
 
 .sensu-collapse-exit {
-  animation: sensuCollapseExit 380ms cubic-bezier(0.5, 0, 0.75, 0) both;
+  animation: sensuCollapseExit 136ms cubic-bezier(.38, 0, .55, 1) both;
   will-change: transform, opacity;
+  pointer-events: none;
 }
 
 @keyframes vaneDwellRing {
@@ -629,6 +645,8 @@ input[type='range'].sudoku-clean-slider::-webkit-slider-thumb:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .arc-readout,
+  .sensu-collapse-exit,
   .sensu-scrim-enter,
   .sensu-bloom-enter,
   .sensu-sweep-enter-right,

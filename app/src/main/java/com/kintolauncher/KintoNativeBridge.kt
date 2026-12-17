@@ -53,7 +53,7 @@ class KintoNativeBridge(
             // categories come from the OS now, not keyword guessing.
             try {
                 val categoryName = when (
-                    pm.getApplicationInfo(pkg, 0).category
+                    info.activityInfo.applicationInfo.category
                 ) {
                     android.content.pm.ApplicationInfo.CATEGORY_GAME -> "game"
                     android.content.pm.ApplicationInfo.CATEGORY_SOCIAL -> "social"
@@ -90,11 +90,6 @@ class KintoNativeBridge(
 
     private val compass by lazy { EdgeCompass(context, evaluateJs) }
     fun stopSensors() = compass.enable(false)
-    @JavascriptInterface fun edgeEnabled(): Boolean =
-        KintoArcOverlayService.handlePrefs(context).getBoolean("edgePanel", true)
-    @JavascriptInterface fun setEdgeEnabled(on: Boolean) {
-        KintoArcOverlayService.handlePrefs(context).edit().putBoolean("edgePanel", on).apply()
-    }
     @JavascriptInterface fun edgeCompass(on: Boolean) { mainHandler.post { compass.enable(on) } }
     @JavascriptInterface fun edgePeople(): String = EdgePeople.list(context)
     @JavascriptInterface fun edgePerson(id: String, mode: String): Boolean = EdgePeople.action(context, id, mode)
@@ -132,6 +127,13 @@ class KintoNativeBridge(
 
     @JavascriptInterface fun showLauncher() {
         openSystemIntent { Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+    }
+
+    @JavascriptInterface fun showLauncherSettings() {
+        openSystemIntent {
+            Intent(context, MainActivity::class.java).setAction(MainActivity.OPEN_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 
     private var lastBrightnessPrompt = -5000L
@@ -410,25 +412,14 @@ class KintoNativeBridge(
         }
     }
 
-    /**
-     * Locks the real phone. Returns false when the device-admin
-     * activation screen had to be opened instead (one-time grant).
-     */
     @JavascriptInterface
     fun lockScreen(): Boolean {
-        if (!KintoRequestActivity.active(context)) {
-            mainHandler.post { KintoRequestActivity.open(context, KintoRequestActivity.ADMIN) }
-            return false
-        }
-        try {
-            context.getSystemService(android.app.admin.DevicePolicyManager::class.java).lockNow()
-            return true
-        } catch (e: RuntimeException) {
-            mainHandler.post {
-                android.widget.Toast.makeText(context,
-                    "Android blocked Lock. Check Device admin apps in Settings.",
-                    android.widget.Toast.LENGTH_LONG).show()
-            }
+        if (ArcLockService.lock()) return true
+        mainHandler.post {
+            val message = if (ArcLockService.available) "Android could not lock the screen."
+                else "To lock from Arc, enable Arc Lock in Accessibility → Installed apps. It only locks the screen."
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+            if (!ArcLockService.available) openGrant("arc-lock")
         }
         return false
     }
@@ -603,6 +594,7 @@ class KintoNativeBridge(
         } catch (e: Exception) {
             result.put("deviceAdmin", false)
         }
+        result.put("arcLock", ArcLockService.available)
         result.put("defaultHome", isDefaultHome())
         result.put("overlay", Settings.canDrawOverlays(context))
         result.put(
@@ -618,7 +610,7 @@ class KintoNativeBridge(
         return result.toString()
     }
 
-    /** Opens the system screen for one grant: write-settings | dnd | notifications | usage | admin | home. */
+    /** Opens the system screen for one grant: write-settings | dnd | notifications | usage | arc-lock | home. */
     @JavascriptInterface
     fun openGrant(kind: String) {
         when (kind) {
@@ -642,7 +634,9 @@ class KintoNativeBridge(
                 Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            "admin" -> mainHandler.post { KintoRequestActivity.open(context, KintoRequestActivity.ADMIN) }
+            "arc-lock" -> openSystemIntent {
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             "security" -> openSystemIntent {
                 Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
@@ -819,6 +813,11 @@ class KintoNativeBridge(
         } catch (e: Exception) {
             // Malformed config — the tab keeps its last settings.
         }
+    }
+
+    @JavascriptInterface fun focusArcMenu() {
+        val service = context as? KintoArcOverlayService ?: return
+        mainHandler.post { service.focusMenu() }
     }
 
     /** Collapses the expanded Arc overlay back to its handle. */

@@ -19,8 +19,8 @@ import type {
 interface KintoNativeBridge {
   /** JSON array string: [{ packageName, label }] for every launcher app. */
   getInstalledApps(): string;
-  edgeEnabled?(): boolean;
-  setEdgeEnabled?(on: boolean): void;
+  showLauncherSettings?(): void;
+  focusArcMenu?(): void;
   edgeCompass?(on: boolean): void;
   edgeRecentPackages?(): string;
   edgeReadText?(): string;
@@ -47,7 +47,7 @@ interface KintoNativeBridge {
   aiGenerate(requestId: string, prompt: string): void;
   isDefaultHome(): boolean;
   requestDefaultHome(): void;
-  /** JSON string: { writeSettings, dndAccess, notificationAccess, usageAccess, deviceAdmin, defaultHome } */
+  /** JSON string: { writeSettings, dndAccess, notificationAccess, usageAccess, arcLock, deviceAdmin, defaultHome } */
   getGrantStatus(): string;
   openGrant(kind: string): void;
   /** JSON string array of recent notifications captured by the listener. */
@@ -79,7 +79,7 @@ interface KintoNativeBridge {
   setAutoRotate(on: boolean): boolean;
   /** cmd: 'play' | 'pause' | 'play-pause' | 'next' | 'previous'. */
   mediaCommand(cmd: string): void;
-  /** Returns false when the shell had to open the device-admin activation instead. */
+  /** Returns true only when Android accepts a user-requested screen lock. */
   lockScreen(): boolean;
   /** kind: 'internet' | 'bluetooth' | 'dark-theme' | 'battery-saver' | 'settings'. */
   openPanel(kind: string): void;
@@ -503,10 +503,16 @@ export function startNativeStateSync(
   };
   tick();
   const timer = window.setInterval(tick, 4000);
-  const onFocus = () => tick();
+  // Let the existing Home frame paint before querying system services.
+  let pending = 0;
+  const onFocus = () => {
+    window.clearTimeout(pending);
+    pending = window.setTimeout(tick, 100);
+  };
   window.addEventListener('focus', onFocus);
   return () => {
     window.clearInterval(timer);
+    window.clearTimeout(pending);
     window.removeEventListener('focus', onFocus);
   };
 }
@@ -746,6 +752,7 @@ export interface NativeGrantStatus {
   dndAccess: boolean;
   notificationAccess: boolean;
   usageAccess: boolean;
+  arcLock: boolean;
   deviceAdmin: boolean;
   defaultHome: boolean;
   overlay: boolean;
@@ -763,6 +770,7 @@ export function nativeGetGrantStatus(): NativeGrantStatus | null {
       dndAccess: parsed?.dndAccess === true,
       notificationAccess: parsed?.notificationAccess === true,
       usageAccess: parsed?.usageAccess === true,
+      arcLock: parsed?.arcLock === true,
       deviceAdmin: parsed?.deviceAdmin === true,
       defaultHome: parsed?.defaultHome === true,
       overlay: parsed?.overlay === true,
@@ -780,7 +788,7 @@ export function nativeOpenGrant(
     | 'dnd'
     | 'notifications'
     | 'usage'
-    | 'admin'
+    | 'arc-lock'
     | 'security'
     | 'home'
     | 'overlay'

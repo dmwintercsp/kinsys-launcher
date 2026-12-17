@@ -60,6 +60,20 @@ public class LauncherTest {
         web.destroy();
     }
 
+    @Test public void resumeReusesHomeWithoutRequestingAnAppScan() {
+        var home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        try (var controller = Robolectric.buildActivity(MainActivity.class, home).setup()) {
+            ViewGroup content = controller.get().findViewById(android.R.id.content);
+            WebView web = (WebView) content.getChildAt(0);
+            controller.pause().resume();
+            assertSame(web, content.getChildAt(0));
+            assertTrue(shadowOf(web).getLastEvaluatedJavascript().contains("kinsys-resume"));
+            web.getWebViewClient().onPageFinished(web, shadowOf(web).getLastLoadedUrl());
+            controller.newIntent(new Intent(MainActivity.OPEN_SETTINGS));
+            assertTrue(shadowOf(web).getLastEvaluatedJavascript().contains("kinsys-settings"));
+        }
+    }
+
     @Test public void homeHostsLocalWebAppAndDeviceBridge() throws Exception {
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
         try (var controller = Robolectric.buildActivity(MainActivity.class, home).setup()) {

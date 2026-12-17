@@ -237,6 +237,7 @@ interface SensuPieFanProps {
   onTriggerQuickAction: (app: InstalledApp, action: VaneAppQuickAction) => void;
   onHoverQuickAction: (index: number | null) => void;
   onScrubSlider: (type: CurvedSliderType, value: number) => void;
+  onExitComplete?: () => void;
   onClose: () => void;
 }
 
@@ -281,9 +282,11 @@ export function SensuPieFan({
   onTriggerQuickAction,
   onHoverQuickAction,
   onScrubSlider,
+  onExitComplete,
   onClose,
 }: SensuPieFanProps) {
   const palette = useMemo(() => getThemePalette(theme, wallpaper), [theme, wallpaper]);
+  const graphite = arcSkin === 'graphite' && edgeControlStyle === 'orbit';
   const skin = useMemo(() => getArcSkinConfig(arcSkin), [arcSkin]);
   const surface = useMemo(() => resolveArcSkinSurface(skin, palette), [skin, palette]);
   const arcThemeVars = useMemo(() => getArcThemeCssVars(palette), [palette]);
@@ -358,7 +361,7 @@ export function SensuPieFan({
           setClosingState(null);
           collapseTimerRef.current = null;
         },
-        skin.sliceTopology === 'mil-spec-brackets' ? MW2_TF141_MOTION.collapseMs : 380
+        skin.sliceTopology === 'mil-spec-brackets' ? MW2_TF141_MOTION.collapseMs + 40 : 190
       );
     } else {
       lastOpenStateRef.current = null;
@@ -906,6 +909,13 @@ export function SensuPieFan({
       }`}
       style={{ transformOrigin: `${anchor.x}px ${anchor.y}px` }}
       inert={isCollapsing}
+      onAnimationEnd={event => {
+        if (!isCollapsing || event.currentTarget !== event.target) return;
+        if (collapseTimerRef.current !== null) window.clearTimeout(collapseTimerRef.current);
+        collapseTimerRef.current = null;
+        setClosingState(null);
+        onExitComplete?.();
+      }}
     >
     <div
       ref={overlayRef}
@@ -916,6 +926,7 @@ export function SensuPieFan({
           : 'sensu-scrim-enter'
       }`}
       data-testid="sensu-pie-overlay"
+      data-graphite={graphite}
       data-edge={edge}
       data-style={edgeControlStyle}
       data-theme={theme}
@@ -959,8 +970,8 @@ export function SensuPieFan({
       style={{
         ...(arcThemeVars as React.CSSProperties),
         transformOrigin: `${anchor.x}px ${anchor.y}px`,
-        background: radialAuraBg,
-        backdropFilter: isWeaponWheel
+        background: graphite ? 'transparent' : radialAuraBg,
+        backdropFilter: graphite ? 'none' : isWeaponWheel
           ? LOS_SANTOS_MOTION.backdropFilter
           : overlayEffect === 'spatial-specular'
             ? `blur(${Math.max(20, skin.scrimBlurPx + 6)}px) saturate(165%)`
@@ -1095,7 +1106,17 @@ export function SensuPieFan({
 
       {/* Skin + Theme + Universe Atmosphere Composed Telemetry Pill / MW2 / Frostbite / GTA V Banners */}
       {formattedHudLabel &&
-        (isMilSpec ? (
+        (graphite ? (
+          <div className="arc-readout" data-testid="pie-hud"
+            style={{
+              top: Math.max(8, anchor.y - Math.max(metrics.sliderOuterPx, metrics.ring2OuterPx) - 45),
+              [edge]: Math.min(stageWidth / 2, metrics.ring2OuterPx * 0.62),
+              translate: edge === 'right' ? '50% 0' : '-50% 0',
+              maxWidth: Math.min(stageWidth - 20, metrics.ring2OuterPx * 1.2),
+            }}>
+            {hudLabel?.replace(/^✨\s*/, '').replace(/ Ring ›$/, '').replace(/ ›$/, '')}
+          </div>
+        ) : isMilSpec ? (
           <div
             className="tf141-banner-wipe absolute left-1/2 -translate-x-1/2 px-4 pt-1.5 pb-2.5 flex flex-col items-center pointer-events-none whitespace-nowrap rounded-none min-w-[168px]"
             style={{
@@ -1569,7 +1590,7 @@ export function SensuPieFan({
           {/* -------------------------------------------------------------------
               ARC LAYOUT STRUCTURAL GUIDES (Orbit rail, Dial rotary bezel ticks)
              ------------------------------------------------------------------- */}
-          {isOrbit && (
+          {isOrbit && !graphite && (
             <g data-testid="arc-layout-orbit-guides" aria-hidden="true">
               <path
                 d={buildArcSvgPath({
@@ -2352,7 +2373,7 @@ export function SensuPieFan({
                       })()}
 
                       {/* Frosted Glass: Subtle top specular rim lip */}
-                      {skin.surfaceMaterial === 'frosted-glass' && (
+                      {!graphite && skin.surfaceMaterial === 'frosted-glass' && (
                         <path
                           d={buildArcSvgPath({
                             anchor,
@@ -4589,7 +4610,7 @@ export function SensuPieFan({
                   aria-hidden="true"
                 >
                   <Sun
-                    size={10.5}
+                    size={graphite ? 14 : 10.5}
                     color={
                       isFrostbite
                         ? surface.pivotText
@@ -4635,7 +4656,7 @@ export function SensuPieFan({
                   aria-hidden="true"
                 >
                   <Volume2
-                    size={10.5}
+                    size={graphite ? 14 : 10.5}
                     color={
                       isFrostbite
                         ? surface.pivotText
@@ -4765,7 +4786,7 @@ export function SensuPieFan({
                   : '#FFFFFF'
                 : isHovered || isSubActive
                   ? surface.iconHoverColor
-                  : isAuraSmart && !isMilSpec
+                  : isAuraSmart && !isMilSpec && !graphite
                     ? surface.primaryColor
                     : surface.iconColor;
 
@@ -4824,25 +4845,25 @@ export function SensuPieFan({
                 {isHoldActive && slice.holdAlternate ? (
                   <SliceSymbol
                     iconType={slice.holdAlternate.iconType}
-                    size={17}
-                    color="#000000"
+                    size={graphite ? 22 : 17}
+                    color={graphite ? "#FFFFFF" : "#000000"}
                   />
                 ) : app ? (
                   <AppIconGlyph
                     app={app}
-                    size={24}
+                    size={graphite ? 28 : 24}
                     monochrome={isWeaponWheel || (skin.monochromeIcons && !isHovered)}
-                    monochromeColor={isMilSpec || isWeaponWheel ? resolvedIconColor : undefined}
+                    monochromeColor={graphite || isMilSpec || isWeaponWheel ? resolvedIconColor : undefined}
                   />
                 ) : (
                   <span className="relative inline-flex items-center justify-center">
                     <SliceSymbol
                       iconType={slice.iconType}
-                      size={17}
+                      size={graphite ? 22 : 17}
                       color={resolvedIconColor}
                       isTorchOn={isTorchOn}
                     />
-                    {isSubRing && (
+                    {isSubRing && !graphite && (
                       <ChevronRight
                         size={9}
                         className="absolute -right-2.5 opacity-80"
@@ -4952,7 +4973,7 @@ export function SensuPieFan({
                 >
                   <SliceSymbol
                     iconType={slice.iconType}
-                    size={skin.outerButtonShape === 'floating-pebbles' ? 15 : 16}
+                    size={graphite ? 22 : skin.outerButtonShape === 'floating-pebbles' ? 15 : 16}
                     color={iconColor}
                     isTorchOn={isTorchOn}
                   />

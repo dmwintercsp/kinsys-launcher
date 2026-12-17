@@ -203,8 +203,8 @@ function PeoplePanel({dismiss}:{dismiss:()=>void}){
   useEffect(()=>{
     const refresh=()=>setPeople(list());
     window.addEventListener('focus',refresh);
-    window.addEventListener('kinsys-packages',refresh);
-    return ()=>{window.removeEventListener('focus',refresh);window.removeEventListener('kinsys-packages',refresh)};
+    window.addEventListener('kinsys-resume',refresh);
+    return ()=>{window.removeEventListener('focus',refresh);window.removeEventListener('kinsys-resume',refresh)};
   },[bridge]);
   return <>
     {people.map(({id,name})=><div className="ke-person" key={id}>

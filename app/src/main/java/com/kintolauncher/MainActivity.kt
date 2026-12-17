@@ -24,10 +24,13 @@ import android.webkit.WebView
 class MainActivity : Activity() {
 
     companion object {
+        const val OPEN_SETTINGS = "com.kintolauncher.OPEN_SETTINGS"
         private const val HOME_URL =
             "https://appassets.androidplatform.net/assets/www/index.html"
     }
 
+    private var settingsPending = false
+    private var pageLoaded = false
     private lateinit var webView: WebView
     private var bridge: KintoNativeBridge? = null
     private var arcPrefsListener:
@@ -51,6 +54,7 @@ class MainActivity : Activity() {
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
             ) { signal("kinsys-back") }
         }
+        settingsPending = intent.action == OPEN_SETTINGS
         webView = createMainWebView()
         val changes = android.content.IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -84,6 +88,7 @@ class MainActivity : Activity() {
      * renderer can be replaced wholesale (see onRenderProcessGone).
      */
     private fun createMainWebView(): WebView {
+        pageLoaded = false
         val web = WebView(this)
         // Fully transparent so the wallpaper shows through the web glass.
         web.setBackgroundColor(0x00000000)
@@ -123,6 +128,15 @@ class MainActivity : Activity() {
         }
 
         web.webViewClient = object : LauncherPage(applicationContext) {
+            override fun onPageFinished(view: WebView, url: String) {
+                if (view !== webView) return
+                pageLoaded = true
+                if (settingsPending) {
+                    settingsPending = false
+                    signal("kinsys-settings")
+                }
+            }
+
             override fun onRenderProcessGone(
                 view: WebView,
                 detail: android.webkit.RenderProcessGoneDetail
@@ -157,12 +171,14 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        settingsPending = intent.action == OPEN_SETTINGS && !pageLoaded
         if (intent.action == Intent.ACTION_MAIN) signal("kinsys-home")
+        if (intent.action == OPEN_SETTINGS && pageLoaded) signal("kinsys-settings")
     }
 
     override fun onResume() {
         super.onResume()
-        signal("kinsys-packages")
+        signal("kinsys-resume")
         // The launcher's own designed handle shows here — the overlay
         // tab steps aside so there is never a double tab at home.
         KintoArcOverlayService.setLauncherForeground(true)
@@ -197,9 +213,8 @@ class MainActivity : Activity() {
             // tab's top, leaving the tab's upper half outside the
             // strip, where the system Back gesture ate the swipe.
             val centerY = verticalPct / 100f * h
-            val panel = prefs.getBoolean("edgePanel", true)
             val rectH = minOf(
-                ((if (panel) 144 else 200) * density).toInt(),
+                (200 * density).toInt(),
                 (lengthDp * density).toInt() + (40 * density).toInt()
             )
             val top = (centerY - rectH / 2f).toInt().coerceIn(0, (h - rectH).coerceAtLeast(0))
@@ -211,12 +226,6 @@ class MainActivity : Activity() {
             }
             val exclusions = mutableListOf(rect)
             if (side == "both") exclusions.add(android.graphics.Rect(0, top, stripW, top + rectH))
-            if (panel) {
-                val cy = h * KintoArcOverlayService.panelPercent(verticalPct) / 100
-                val half = (28 * density).toInt()
-                val x = if (side == "left") 0 else w - stripW
-                exclusions.add(android.graphics.Rect(x, cy - half, x + stripW, cy + half))
-            }
             web.systemGestureExclusionRects = exclusions
         } catch (t: Throwable) {
             // Best-effort — the launcher still works without it.

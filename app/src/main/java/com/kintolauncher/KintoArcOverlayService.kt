@@ -39,6 +39,20 @@ class KintoArcOverlayService : Service() {
     private var drag: Drag? = null
     private var generation = 0
     private val density get() = resources.displayMetrics.density
+    // A screen-off can suspend WebView before it can deliver animationend.
+    // Never resume an in-flight gesture or stale overlay over the unlock screen.
+    private val screenOff = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (expanded) discardFan()
+            drag = null
+            handles.values.forEach { it.alpha = 1f }
+        }
+    }
+    private val packageChanges = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            fan?.evaluateJavascript("window.dispatchEvent(new Event('kinsys-packages'))", null)
+        }
+    }
     private val refresh = Runnable { syncHandles() }
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         main.removeCallbacks(refresh)
@@ -72,6 +86,16 @@ class KintoArcOverlayService : Service() {
             .build()
         startForeground(147, notification)
         instance = this
+        androidx.core.content.ContextCompat.registerReceiver(this, screenOff,
+            android.content.IntentFilter(Intent.ACTION_SCREEN_OFF),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        androidx.core.content.ContextCompat.registerReceiver(this, packageChanges,
+            android.content.IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_CHANGED)
+                addDataScheme("package")
+            }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         KintoShizuku.attach()
         ops.startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, packageName, permissionListener)
         handlePrefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
@@ -89,7 +113,11 @@ class KintoArcOverlayService : Service() {
     }
 
     override fun onDestroy() {
-        if (instance === this) instance = null
+        if (instance === this) {
+            unregisterReceiver(screenOff)
+            unregisterReceiver(packageChanges)
+            instance = null
+        }
         ops.stopWatchingMode(permissionListener)
         handlePrefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
         main.removeCallbacksAndMessages(null)
@@ -110,13 +138,11 @@ class KintoArcOverlayService : Service() {
 
     private fun handleParams(side: String): LayoutParams {
         val prefs = handlePrefs(this)
-        val panel = side.startsWith("panel-")
-        val length = if (panel) 28 else prefs.getInt(KEY_LENGTH, 120).coerceIn(36, 220)
-        val arcY = prefs.getInt(KEY_VERTICAL, 60).coerceIn(18, 84)
-        val vertical = if (panel) panelPercent(arcY) else arcY
+        val length = prefs.getInt(KEY_LENGTH, 120).coerceIn(36, 220)
+        val vertical = prefs.getInt(KEY_VERTICAL, 60).coerceIn(18, 84)
         val screenH = resources.displayMetrics.heightPixels
         val h = ((length + 28) * density).toInt()
-        return LayoutParams(((if (panel) 26 else 44) * density).toInt(), h, LayoutParams.TYPE_APPLICATION_OVERLAY,
+        return LayoutParams((44 * density).toInt(), h, LayoutParams.TYPE_APPLICATION_OVERLAY,
             LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT).apply {
             gravity = (if (side.endsWith("left")) Gravity.LEFT else Gravity.RIGHT) or Gravity.TOP
             y = (screenH * vertical / 100 - h / 2).coerceIn(0, (screenH - h).coerceAtLeast(0))
@@ -136,13 +162,11 @@ class KintoArcOverlayService : Service() {
             return
         }
         if (expanded) return
-        val arcSides = when (handlePrefs(this).getString(KEY_SIDE, "right")) {
+        val sides = when (handlePrefs(this).getString(KEY_SIDE, "right")) {
             "both" -> listOf("left", "right")
             "left" -> listOf("left")
             else -> listOf("right")
         }
-        val sides = if (handlePrefs(this).getBoolean("edgePanel", true))
-            arcSides + "panel-${arcSides.last()}" else arcSides
         for (side in handles.keys - sides.toSet()) handles.remove(side)?.let { dispose(it) }
         for (side in sides) {
             val web = handles.getOrPut(side) { createSurface(side) }
@@ -182,22 +206,7 @@ class KintoArcOverlayService : Service() {
                 v.systemGestureExclusionRects = listOf(
                     Rect(0, v.height / 2 - half, v.width, v.height / 2 + half))
             }
-            if (side.startsWith("panel-")) {
-                var start = 0f
-                var top = 0f
-                web.setOnTouchListener { _, event ->
-                    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                        start = event.rawX
-                        top = event.rawY
-                    } else if (event.actionMasked == MotionEvent.ACTION_UP && !expanded && drag == null) {
-                        val dx = (event.rawX - start) * if (side.endsWith("left")) 1 else -1
-                        val dy = kotlin.math.abs(event.rawY - top)
-                        if ((dx >= 12 * density && dx > dy * .55f) ||
-                            (kotlin.math.abs(dx) < 8 * density && dy < 8 * density)) expand(true)
-                    }
-                    true
-                }
-            } else web.setOnTouchListener { _, event -> handleTouch(side, event); true }
+            web.setOnTouchListener { _, event -> handleTouch(side, event); true }
         }
         web.webViewClient = object : LauncherPage(applicationContext) {
             override fun onPageFinished(view: WebView, url: String) {
@@ -227,19 +236,26 @@ class KintoArcOverlayService : Service() {
         var x = startX
         var y = startY
         var sent = false
+        var tap = true
     }
 
     // The narrow tab stays attached and owns the pointer until UP/CANCEL.
     // Removing it as soon as the fan opens would cancel the Android gesture.
     private fun handleTouch(side: String, event: MotionEvent) {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            if (!expanded && drag == null) drag = Drag(side, event.rawX, event.rawY)
+            if (!expanded && drag == null) {
+                if (fan == null) fan = createSurface(null)
+                drag = Drag(side, event.rawX, event.rawY)
+            }
             return
         }
         val d = drag ?: return
         if (d.side != side) return
         d.x = event.rawX
         d.y = event.rawY
+        if (kotlin.math.abs(d.x - d.startX) >= 8 * density ||
+            kotlin.math.abs(d.y - d.startY) >= 8 * density ||
+            event.eventTime - event.downTime > android.view.ViewConfiguration.getTapTimeout() + 180) d.tap = false
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
                 val inward = if (side == "left") d.x - d.startX else d.startX - d.x
@@ -252,6 +268,7 @@ class KintoArcOverlayService : Service() {
                 drag = null
                 if (d.sent) sendPoint(d, if (event.actionMasked == MotionEvent.ACTION_UP) "up" else "cancel")
                 else if (expanded) collapse() // No late opening from a cold page load.
+                else if (d.tap && event.actionMasked == MotionEvent.ACTION_UP) expand(panel = true)
             }
         }
     }
@@ -261,7 +278,10 @@ class KintoArcOverlayService : Service() {
         val params = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT,
             LayoutParams.TYPE_APPLICATION_OVERLAY, LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT)
-        params.softInputMode = LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        // A momentary swipe must not dismiss an underlying app's keyboard.
+        if (!panel) params.flags = params.flags or LayoutParams.FLAG_NOT_FOCUSABLE
+        params.softInputMode = if (panel) LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            else LayoutParams.SOFT_INPUT_ADJUST_NOTHING
         try {
             wm.addView(web, params)
         } catch (e: RuntimeException) {
@@ -277,6 +297,16 @@ class KintoArcOverlayService : Service() {
             if (generation == token && panelPending) collapse()
         }, 3000)
         web.post { if (web === fan) beginWhenReady() }
+    }
+
+    fun focusMenu() {
+        val web = fan ?: return
+        if (!expanded || !web.isAttachedToWindow) return
+        val params = web.layoutParams as LayoutParams
+        if (params.flags and LayoutParams.FLAG_NOT_FOCUSABLE == 0) return
+        params.flags = params.flags and LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+        params.softInputMode = LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        runCatching { wm.updateViewLayout(web, params) }.onFailure { collapse() }
     }
 
     private fun beginWhenReady() {
@@ -297,7 +327,6 @@ class KintoArcOverlayService : Service() {
             return
         }
         d.sent = true
-        web.evaluateJavascript("window.dispatchEvent(new Event('kinsys-packages'))", null)
         sendPoint(d, "start")
     }
 
@@ -339,7 +368,6 @@ class KintoArcOverlayService : Service() {
     }
 
     companion object {
-        fun panelPercent(arc: Int) = if (arc < 54) 78 else 34
         const val PREFS = "kinsys_arc_handle"
         const val KEY_SIDE = "side"
         const val KEY_LENGTH = "lengthPx"

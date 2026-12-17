@@ -23,18 +23,23 @@ import {
 import { sanitizeStoredConfig } from './launcherState';
 import { VALID_VANE_THEMES, getVaneThemePalette } from './vaneThemes';
 
-test('ARC_SKINS defines 6 Core structural skins, 7 Game Universe skins, and 2 App Universe skins with ZERO hardcoded hex colors', () => {
-  assert.equal(DEFAULT_ARC_SKIN, 'glass');
-  assert.equal(CORE_ARC_SKINS.length, 6);
+test('ARC_SKINS defines 7 Core structural skins, 7 Game Universe skins, and 2 App Universe skins with ZERO hardcoded hex colors', () => {
+  assert.equal(DEFAULT_ARC_SKIN, 'graphite');
+  assert.equal(CORE_ARC_SKINS.length, 7);
   assert.equal(GAME_UNIVERSE_ARC_SKINS.length, 7);
   assert.equal(APP_UNIVERSE_ARC_SKINS.length, 2);
   assert.equal(UNIVERSE_ARC_SKINS.length, 9);
-  assert.equal(ARC_SKIN_LIST.length, 15);
+  assert.equal(ARC_SKIN_LIST.length, 16);
 
   // Structural guarantee: ARC_SKINS config carries zero static color tokens
   const serialized = JSON.stringify(ARC_SKINS);
   assert.equal(/#[0-9a-f]{3,6}/i.test(serialized), false, 'ARC_SKINS must not hardcode hex colors');
 
+  const graphite = resolveArcSkinSurface(ARC_SKINS.graphite, getVaneThemePalette('opalescent', WALLPAPERS[0]));
+  assert.equal(graphite.skin.scrimBlurPx, 0);
+  assert.equal(graphite.skin.sliderTrackStyle, 'dot-matrix');
+  assert.notEqual(graphite.wedgeHoverFill, graphite.outerToggleOnFill);
+  assert.equal(graphite.primaryColor, '#EE4139');
   // Core structural skins
   assert.equal(ARC_SKINS.glass.sliceTopology, 'segmented-wedges');
   assert.equal(ARC_SKINS.glass.sliderTrackStyle, 'pill-capsule');
@@ -237,7 +242,7 @@ test('getArcSkinConfig & sanitizeStoredConfig preserve valid skins and migrate r
   assert.equal(getArcSkinConfig('pipboy').id, 'pipboy');
   assert.equal(getArcSkinConfig('blueprint').id, 'tactical-wheel');
   assert.equal(getArcSkinConfig('noir').id, 'monolith');
-  assert.equal(getArcSkinConfig('invalid-skin').id, 'glass');
+  assert.equal(getArcSkinConfig('invalid-skin').id, 'graphite');
 
   const valid = sanitizeStoredConfig({ arcSkin: 'chrono-dial' });
   assert.equal(valid.arcSkin, 'chrono-dial');
@@ -262,5 +267,5 @@ test('getArcSkinConfig & sanitizeStoredConfig preserve valid skins and migrate r
   assert.equal(migratedDial.arcSkin, 'chrono-dial');
 
   const fallback = sanitizeStoredConfig({ arcSkin: 'not-a-skin' });
-  assert.equal(fallback.arcSkin, 'glass');
+  assert.equal(fallback.arcSkin, 'graphite');
 });

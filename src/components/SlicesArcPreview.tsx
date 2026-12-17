@@ -251,7 +251,14 @@ export function SlicesArcPreview({
     });
 
     if (trackStyle === 'dot-matrix') {
-      const dots = computeDotMatrixDots(level, 16, true);
+      const dots = computeDotMatrixDots(level, skin.dotCount, true);
+      if (skin.id === 'graphite') {
+        return <g data-testid={`preview-slider-${kind}`} data-slider-style={trackStyle} fill="none" strokeLinecap="round">
+          <path d={trackD} stroke={surface.sliderTrackBg} strokeWidth={6} />
+          <path d={trackD} stroke="#64656C" strokeWidth={2} strokeDasharray=".4 3" />
+          <path d={fillD} stroke="white" strokeWidth={2} strokeDasharray=".4 3" />
+        </g>;
+      }
       return (
         <g data-testid={`preview-slider-${kind}`} data-slider-style={trackStyle}>
           {dots.map((dot) => {

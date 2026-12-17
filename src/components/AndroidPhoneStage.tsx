@@ -223,22 +223,16 @@ export function AndroidPhoneStage({
 }: AndroidPhoneStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [edgeMode, setEdgeMode] = useState<'compact'|'all'|null>(null);
-  const [panelEnabled, setPanelEnabled] = useState(() => getKintoNative()?.edgeEnabled?.() ?? true);
-  const panelDown = useRef<{x:number;y:number}|null>(null);
+  const tapStart = useRef(0);
   const panelLeft = config.handedness === 'left';
   React.useLayoutEffect(() => {
     const open = (e: Event) => {
       e.preventDefault();
       setEdgeMode('compact');
-      window.dispatchEvent(new Event('kinsys-packages'));
     };
-    const refresh = () => setPanelEnabled(getKintoNative()?.edgeEnabled?.() ?? true);
-    if (arcOverlayMode) window.addEventListener('kinsys-edge-panel', open);
-    window.addEventListener('kinsys-edge-enabled', refresh);
-    return () => {
-      window.removeEventListener('kinsys-edge-panel', open);
-      window.removeEventListener('kinsys-edge-enabled', refresh);
-    };
+    if (!arcOverlayMode) return;
+    window.addEventListener('kinsys-edge-panel', open);
+    return () => window.removeEventListener('kinsys-edge-panel', open);
   }, [arcOverlayMode]);
   const [stageSize, setStageSize] = useState({ width: 384, height: 780 });
   const [pieState, setPieState] = useState<PieInteractionState>(INITIAL_PIE_STATE);
@@ -433,11 +427,20 @@ export function AndroidPhoneStage({
    * the edge handle.") The clamp only keeps an extreme handle
    * position's fan usable on stage.
    */
-  const handleAnchorY = (stageH: number) =>
-    Math.min(
-      stageH * 0.72,
-      Math.max(stageH * 0.32, (stageH * config.handleVerticalPct) / 100)
-    );
+  const graphiteOrbit = config.arcSkin === 'graphite' && config.edgeControlStyle === 'orbit';
+  const metrics = useMemo(() => {
+    // Fit the artwork and the hit map together, including short folded/landscape windows.
+    const scale = config.pieScale * (graphiteOrbit ? 1.18 : 1);
+    const radius = Math.min(stageSize.width, (stageSize.height - 74) / 2);
+    return computePieMetrics(scale, config.deadZonePx, Math.max(80, radius), config.outerRingEnabled);
+  }, [graphiteOrbit, config.pieScale, config.deadZonePx, stageSize, config.outerRingEnabled]);
+
+  const handleAnchorY = (stageH: number) => {
+    const radius = Math.max(metrics.sliderOuterPx, metrics.ring2OuterPx);
+    const top = Math.min(stageH / 2, radius + 50);
+    const bottom = Math.max(stageH / 2, stageH - radius - 12);
+    return Math.min(bottom, Math.max(top, stageH * config.handleVerticalPct / 100));
+  };
 
   const lastHandledFanNonceRef = useRef<number>(fanSignal?.nonce ?? 0);
 
@@ -476,17 +479,6 @@ export function AndroidPhoneStage({
 
   const appsById = useMemo(() => new Map(apps.map((a) => [a.id, a])), [apps]);
   const activeOuterSlices = config.outerRingEnabled ? outerSlices : [];
-  const metrics = useMemo(
-    () =>
-      computePieMetrics(
-        config.pieScale,
-        config.deadZonePx,
-        stageSize.width,
-        config.outerRingEnabled
-      ),
-    [config.pieScale, config.deadZonePx, stageSize.width, config.outerRingEnabled]
-  );
-
   const track = MEDIA_TRACKS[runtime.trackIndex % MEDIA_TRACKS.length];
 
   // KinSys shell: REAL local weather (Open-Meteo via the shell's coarse
@@ -501,6 +493,20 @@ export function AndroidPhoneStage({
 
   const pieClosedAtRef = useRef(-Infinity);
 
+  // Release the overlay window only after the last visible frame. The timeout
+  // covers a down/up batched into one React commit with no animation event.
+  const exitTimer = useRef<number | null>(null);
+  const cancelExit = () => {
+    if (exitTimer.current !== null) window.clearTimeout(exitTimer.current);
+    exitTimer.current = null;
+  };
+  const finishExit = () => {
+    if (exitTimer.current === null || pieStateRef.current.isOpen) return;
+    cancelExit();
+    onPieClosed?.();
+  };
+  useEffect(() => cancelExit, []);
+
   const closePie = (haptic: 'cancel' | 'confirm' | 'none' = 'cancel', keepWindow = false) => {
     pieClosedAtRef.current = performance.now();
     dragRef.current.mode = 'none';
@@ -509,7 +515,8 @@ export function AndroidPhoneStage({
     pointerMotionRef.current = null;
     if (haptic !== 'none') triggerTactileFeedback(haptic, config.hapticsEnabled);
     setPieState(INITIAL_PIE_STATE);
-    if (!keepWindow) onPieClosed?.();
+    cancelExit();
+    if (!keepWindow && onPieClosed) exitTimer.current = window.setTimeout(finishExit, 210);
   };
 
   const executeQuickAction = (app: InstalledApp, action: VaneAppQuickAction) => {
@@ -896,7 +903,8 @@ export function AndroidPhoneStage({
         showToast(runtime.isPlaying ? 'Playback paused' : 'Playback resumed');
         break;
       case 'open-settings':
-        onOpenSettings();
+        if (arcOverlayMode) getKintoNative()?.showLauncherSettings?.();
+        else onOpenSettings();
         break;
       case 'shizuku-action':
         onExecuteShizukuAction(action.actionId);
@@ -1389,6 +1397,7 @@ export function AndroidPhoneStage({
 
   const handleEdgePointerDown = (e: React.PointerEvent<HTMLButtonElement>, edge: AnchorEdge) => {
     e.stopPropagation();
+    tapStart.current = performance.now();
     beginEdgeGesture(e, edge);
   };
 
@@ -1433,6 +1442,7 @@ export function AndroidPhoneStage({
     const y = e.clientY - rect.top;
 
     if (d.mode === 'edge-armed') {
+      if (Math.abs(x - d.startX) >= 8 || Math.abs(y - d.startY) >= 8) d.moved = true;
       const swipe = evaluateEdgeInwardSwipe({
         edge: d.edge,
         startX: d.startX,
@@ -1521,8 +1531,16 @@ export function AndroidPhoneStage({
       // Ignore if capture was already released
     }
 
-    // Simple touch/hold or release without sliding inward never opens Vane
+    // Tap only the visible handle. A vertical scroll or abandoned swipe is a cancel.
     if (wasArmedOnly) {
+      const rect = stageRef.current?.getBoundingClientRect();
+      if (isNativeShell() && !arcOverlayMode && !mobileSettingsOpen && !drawerOpen &&
+          !practiceMode && !d.moved && e.type === 'pointerup' && rect &&
+          performance.now() - tapStart.current <= 280 &&
+          Math.abs(d.startY - rect.height * config.handleVerticalPct / 100) <= config.handleLengthPx / 2 + 14 &&
+          Math.abs(e.clientX - rect.left - d.startX) < 8 && Math.abs(e.clientY - rect.top - d.startY) < 8) {
+        setEdgeMode('compact');
+      }
       pointerMotionRef.current = null;
       return;
     }
@@ -1628,6 +1646,13 @@ export function AndroidPhoneStage({
 
     closePie('cancel');
   };
+
+  // Only a menu that remains after release needs keyboard and Back focus.
+  useEffect(() => {
+    if (arcOverlayMode && (edgeMode || (pieState.isOpen && pieState.isSticky))) {
+      getKintoNative()?.focusArcMenu?.();
+    }
+  }, [arcOverlayMode, edgeMode, pieState.isOpen, pieState.isSticky]);
 
   // The small Android handle owns the initial touch stream even after
   // the full window appears. Feed it into the same gesture path as Home.
@@ -1797,10 +1822,9 @@ export function AndroidPhoneStage({
     screenLocked: runtime.screenLocked,
     pieOpen: pieState.isOpen,
   });
-  const handlesVisible = !arcOverlayMode && edgeAvailability.available;
+  const handlesVisible = !arcOverlayMode && !edgeMode && edgeAvailability.available;
   const homeScreenVisible =
     !arcOverlayMode &&
-    !pieState.isOpen &&
     !drawerOpen &&
     !activeApp &&
     !runtime.screenLocked &&
@@ -2082,7 +2106,8 @@ export function AndroidPhoneStage({
       {/* Kinto Aura — Opalescent Orb, Idle Pinned Anchors, Compact Tap Brief & Hold-to-Bloom Satellites */}
       {config.artifactEnabled &&
         config.artifactPlacement !== 'edge-only' &&
-        homeScreenVisible && (
+        (homeScreenVisible || (drawerOpen && !arcOverlayMode && !practiceMode && !activeApp && !runtime.screenLocked)) && (
+          <div className={drawerOpen ? 'invisible' : 'contents'} inert={drawerOpen}>
           <AuraHomeCluster
             config={config}
             apps={apps}
@@ -2106,6 +2131,7 @@ export function AndroidPhoneStage({
             infomaticStore={infomaticStore}
             onToggleCleanedOutreach={onToggleCleanedOutreach}
           />
+          </div>
         )}
 
       {/* System-Wide Always-On-Top Left Edge Swipe Zone (stays active over apps, drawer & Settings) */}
@@ -2206,27 +2232,6 @@ export function AndroidPhoneStage({
         </div>
       )}
 
-      {isNativeShell() && !arcOverlayMode && panelEnabled && handlesVisible && !edgeMode &&
-        !mobileSettingsOpen && !drawerOpen && !practiceMode && (
-        <button type="button" aria-label="Open Edge Panel" data-testid="edge-panel-handle"
-          className="absolute z-[61] touch-none h-14 w-[26px] -translate-y-1/2"
-          style={{[panelLeft ? 'left':'right']:0,top:config.handleVerticalPct<54?'78%':'34%'}}
-          onPointerDown={e=>{
-            e.stopPropagation(); panelDown.current={x:e.clientX,y:e.clientY};
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerUp={e=>{
-            e.stopPropagation();
-            const t=panelDown.current; panelDown.current=null; if(!t) return;
-            const dx=(e.clientX-t.x)*(panelLeft?1:-1), dy=Math.abs(e.clientY-t.y);
-            if ((dx>=12 && dx>dy*.55) || (Math.abs(dx)<8 && dy<8)) setEdgeMode('compact');
-          }}
-          onPointerCancel={()=>{panelDown.current=null}}
-          onClick={e=>{if(e.detail===0) setEdgeMode('compact')}}>
-          <EdgeHandleVisual shape="pill" edge={panelLeft?'left':'right'} lengthPx={44}
-            thicknessPx={4} opacity={0.76} accentColor={handleAccent}/>
-        </button>
-      )}
       {edgeMode && <EdgePanel apps={arcOverlayMode ? apps.filter(a=>a.id!=='sudoku') : apps}
         pinned={[...config.ring1AppIds,...config.workRingAppIds,...config.mediaRingAppIds]}
         left={panelLeft} weather={weather} allApps={edgeMode==='all'} launch={onLaunchApp}
@@ -2294,6 +2299,7 @@ export function AndroidPhoneStage({
           );
         }}
         onScrubSlider={handleScrubFromSticky}
+        onExitComplete={finishExit}
         onClose={() => closePie('cancel')}
       />
 

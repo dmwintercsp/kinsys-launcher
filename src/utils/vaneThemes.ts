@@ -70,6 +70,7 @@ export interface VaneThemeMeta {
 export interface ThemePalette {
   // Canonical decoupled theme tokens consumed by every Arc Skin & Arc Layout
   primary: string;
+  graphiteAccent?: string;
   secondary: string;
   surfaceTint: string;
   border: string;
@@ -1336,6 +1337,7 @@ export function getVaneThemePalette(
       return {
         atmosphere,
         primary: '#A78BFA',
+        graphiteAccent: '#EE4139',
         secondary: '#7DD3FC',
         surfaceTint: 'rgba(20, 18, 40, 0.72)',
         border: '#C4B5FD',

@@ -51,12 +51,14 @@ public class ArcOverlayTest {
                 ((WindowManager.LayoutParams) tab.getLayoutParams()).type);
             assertEquals(0, shadowOf(tab).getBackgroundColor());
             touch(tab, MotionEvent.ACTION_DOWN, 40);
-            touch(tab, MotionEvent.ACTION_UP, 39);
+            touch(tab, MotionEvent.ACTION_CANCEL, 39);
             assertEquals(1, windows.getViews().size());
             touch(tab, MotionEvent.ACTION_DOWN, 40);
             touch(tab, MotionEvent.ACTION_MOVE, -150);
             assertEquals(2, windows.getViews().size());
             WebView fan = (WebView) windows.getViews().get(1);
+            assertNotEquals(0, ((WindowManager.LayoutParams)fan.getLayoutParams()).flags &
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
             touch(tab, MotionEvent.ACTION_UP, -150);
             fan.getWebViewClient().onPageFinished(fan, shadowOf(fan).getLastLoadedUrl());
             assertEquals(1, windows.getViews().size());
@@ -68,8 +70,11 @@ public class ArcOverlayTest {
             assertEquals(2, windows.getViews().size());
             arc.handlePrefs(service).edit().putBoolean("edgePanel", true).commit();
             arc.setLauncherForeground(false);
+            assertEquals(2, windows.getViews().size());
+            touch(tab, MotionEvent.ACTION_DOWN, 40);
+            touch(tab, MotionEvent.ACTION_UP, 39);
             assertEquals(3, windows.getViews().size());
-            assertTrue(shadowOf((WebView) windows.getViews().get(2)).getLastLoadedUrl().endsWith("edge=panel-right"));
+            assertTrue(shadowOf((WebView) windows.getViews().get(2)).getLastLoadedUrl().endsWith("surface=arc"));
             arc.setLauncherForeground(true);
             assertTrue(windows.getViews().isEmpty());
         } finally {

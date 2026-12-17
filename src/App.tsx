@@ -113,7 +113,16 @@ function loadInitialConfig(): LauncherConfig {
   if (typeof window === 'undefined') return DEFAULT_LAUNCHER_CONFIG;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) return sanitizeStoredConfig(JSON.parse(raw));
+    if (raw) {
+      const saved = JSON.parse(raw);
+      const current = sanitizeStoredConfig(saved);
+      // Upgrade the previous default once. A later selection of Glass must stick.
+      if (!saved?.arcDesignVersion && current.arcSkin === 'glass' &&
+          current.theme === 'opalescent' && current.edgeControlStyle === 'orbit') {
+        return { ...current, arcSkin: 'graphite' };
+      }
+      return current;
+    }
     const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (legacy) {
       const parsed = sanitizeStoredConfig(JSON.parse(legacy));
@@ -233,18 +242,30 @@ export default function App() {
 
   useEffect(() => {
     try {
-      if (!ARC_MODE) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      if (!ARC_MODE) window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...config, arcDesignVersion: 2 }));
     } catch {
       // Ignore storage quota or private mode errors
     }
   }, [config]);
 
-  const [installedApps, setInstalledApps] = useState(() => deviceApps(catalog));
+  const [installedApps, setInstalledApps] = useState(() => isNativeShell() ? catalog.filter(a => a.id === 'sudoku') : catalog);
   useEffect(() => {
     if (!isNativeShell()) return;
-    const refresh = () => setInstalledApps(deviceApps(catalog));
+    // Paint Home first. Package broadcasts, never a resume, invalidate the app list.
+    let pending = 0;
+    const refresh = () => {
+      window.clearTimeout(pending);
+      pending = window.setTimeout(() => setInstalledApps(deviceApps(catalog)), 80);
+    };
+    // Detached overlay WebViews can suspend animation frames until the first gesture.
+    const frame = ARC_MODE ? 0 : requestAnimationFrame(refresh);
+    if (ARC_MODE) refresh();
     window.addEventListener('kinsys-packages', refresh);
-    return () => window.removeEventListener('kinsys-packages', refresh);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(pending);
+      window.removeEventListener('kinsys-packages', refresh);
+    };
   }, []);
 
   // KinSys native shell: keep device-owned runtime state synced with the
@@ -252,7 +273,8 @@ export default function App() {
   useEffect(
     () =>
       startNativeStateSync((patch) =>
-        setRuntime((prev) => ({ ...prev, ...patch })),
+        setRuntime(prev => Object.entries(patch).some(([key, value]) =>
+          prev[key as keyof DeviceRuntimeState] !== value) ? { ...prev, ...patch } : prev),
       ),
     [],
   );
@@ -328,12 +350,20 @@ export default function App() {
         setPracticeMode(false);
         setDrawerOpen(false);
         setActiveApp(null);
-        setRuntime(prev => ({ ...prev, assistantOpen: false }));
+        setRuntime(prev => prev.assistantOpen ? { ...prev, assistantOpen: false } : prev);
       }
     };
+    const studio = () => {
+      setPracticeMode(false);
+      setActiveApp(null);
+      setDrawerOpen(false);
+      setMobileSheetOpen(true);
+    };
+    window.addEventListener('kinsys-settings', studio);
     window.addEventListener('kinsys-back', navigate);
     window.addEventListener('kinsys-home', navigate);
     return () => {
+      window.removeEventListener('kinsys-settings', studio);
       window.removeEventListener('kinsys-back', navigate);
       window.removeEventListener('kinsys-home', navigate);
     };
@@ -386,7 +416,7 @@ export default function App() {
 
   const handleSetScreenLocked = (locked: boolean) => {
     // In the shell, locking means locking the real phone. If the bridge
-    // had to open device-admin activation instead, stay unlocked here too.
+    // cannot lock, the system remains in charge of the real screen.
     if (locked && isNativeShell()) {
       nativeLockScreen();
       return;
@@ -874,7 +904,7 @@ export default function App() {
   const notificationWatermarkRef = useRef<number>(0);
   const notificationSyncBusyRef = useRef(false);
   useEffect(() => {
-    if (!isNativeShell()) return;
+    if (!isNativeShell() || ARC_MODE) return;
     let cancelled = false;
     const NOISE_PACKAGES = new Set([
       'android',

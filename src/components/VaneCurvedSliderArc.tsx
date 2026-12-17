@@ -110,7 +110,16 @@ export function VaneCurvedSliderArc({
       {/* ====================================================================
           1. DOT-MATRIX (Star-Dust): 16 Graduated Theme-Illuminated Dots
          ==================================================================== */}
-      {trackStyle === 'dot-matrix' && (
+      {trackStyle === 'dot-matrix' && arcSkin.id === 'graphite' && (
+        <g fill="none" strokeLinecap="round">
+          <path d={trackPath} stroke={surface.sliderTrackBg} strokeOpacity=".94" strokeWidth={isActive ? 17 : 13} />
+          <path d={trackPath} stroke="#64656C" strokeWidth={3.5} strokeDasharray=".5 7" />
+          {fillPath && <path d={fillPath} stroke="white" strokeWidth={4} strokeDasharray=".5 7" />}
+          <circle cx={headPt.x} cy={headPt.y} r={isActive ? 7 : 5} fill={accentColor}
+            stroke={surface.sliderTrackBg} strokeWidth={1.5} />
+        </g>
+      )}
+      {trackStyle === 'dot-matrix' && arcSkin.id !== 'graphite' && (
         <g data-testid={`slider-dot-matrix-${kind}`}>
           <path
             d={trackPath}

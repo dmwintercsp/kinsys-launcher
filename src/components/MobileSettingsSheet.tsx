@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getKintoNative, isNativeShell, nativeGetGrantStatus, nativeOpenGrant } from '../utils/nativeBridge';
+import { isNativeShell, nativeGetGrantStatus, nativeOpenGrant } from '../utils/nativeBridge';
 
 import {
   ArrowDown,
@@ -102,38 +102,37 @@ const MOBILE_MOTION_OPTIONS: { id: PieMotionStyle; label: string }[] = [
 ];
 
 function ArcOverlayPermission() {
-  const [enabled, setEnabled] = useState(() => getKintoNative()?.edgeEnabled?.() ?? true);
   const [grants, setGrants] = useState(nativeGetGrantStatus);
   useEffect(() => {
     const refresh = () => setGrants(nativeGetGrantStatus());
     refresh();
-    window.addEventListener('kinsys-packages', refresh);
+    window.addEventListener('kinsys-resume', refresh);
     window.addEventListener('focus', refresh);
     return () => {
-      window.removeEventListener('kinsys-packages', refresh);
+      window.removeEventListener('kinsys-resume', refresh);
       window.removeEventListener('focus', refresh);
     };
   }, []);
   return (
     <>
-    <button type="button" aria-pressed={enabled} onClick={()=>{
-      getKintoNative()?.setEdgeEnabled?.(!enabled);
-      setEnabled(!enabled);
-      window.dispatchEvent(new Event('kinsys-edge-enabled'));
-    }} className="flex w-full items-center justify-between p-3 text-left text-xs font-medium text-slate-200">
-      Edge Panel handle
-      <span className="text-[#9EC5FE]">{enabled ? 'On' : 'Off'}</span>
-    </button>
+    <p className="px-3 py-2 text-xs text-slate-300">Swipe the Arc handle for the fan. Tap it for shortcuts.</p>
     <button type="button" onClick={() => nativeOpenGrant('overlay')}
       className="flex w-full items-center justify-between p-3 text-left text-xs font-medium text-slate-200">
       Arc over other apps
       <span className="text-[#9EC5FE]">{grants?.overlay ? 'Allowed · Manage' : 'Allow'}</span>
     </button>
-    <button type="button" onClick={() => nativeOpenGrant(grants?.deviceAdmin ? 'security' : 'admin')}
+    <button type="button" onClick={() => nativeOpenGrant('arc-lock')}
       className="flex w-full items-center justify-between p-3 text-left text-xs font-medium text-slate-200">
       Lock phone
-      <span className="text-[#9EC5FE]">{grants?.deviceAdmin ? 'Enabled · Manage' : 'Enable'}</span>
+      <span className="text-[#9EC5FE]">{grants?.arcLock ? 'Enabled · Manage' : 'Enable'}</span>
     </button>
+    <p className="px-3 pb-3 text-xs leading-relaxed text-slate-300">
+      Accessibility → Installed apps → Arc Lock. Only locks when you choose Lock. It does not read your screen or perform gestures.
+    </p>
+    {grants?.deviceAdmin && <button type="button" onClick={() => nativeOpenGrant('security')}
+      className="px-3 pb-3 text-left text-xs leading-relaxed text-[#9EC5FE]">
+      Previous lock permission still active. Open Security and turn off this launcher under Device admin apps.
+    </button>}
     </>
   );
 }

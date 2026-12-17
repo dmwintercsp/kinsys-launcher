@@ -21,8 +21,8 @@ android {
         minSdk = 29
         targetSdk = 35
         manifestPlaceholders["launcherLabel"] = "@string/app_name"
-        versionCode = 15
-        versionName = "1.4.8"
+        versionCode = 16
+        versionName = "1.5.0"
     }
 
     signingConfigs {

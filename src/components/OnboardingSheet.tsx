@@ -46,7 +46,7 @@ type GrantKind =
   | 'dnd'
   | 'notifications'
   | 'usage'
-  | 'admin'
+  | 'arc-lock'
   | 'overlay'
   | 'audio'
   | 'location';
@@ -89,11 +89,11 @@ const GRANT_ROWS: Array<{
     optional: true,
   },
   {
-    kind: 'admin',
+    kind: 'arc-lock',
     icon: Lock,
     title: 'Lock phone',
-    detail: 'Enable force-lock only. If prompted, activate the app under Device admin apps.',
-    granted: (g) => g.deviceAdmin,
+    detail: 'Accessibility → Installed apps → Arc Lock. Locks only when you choose Lock. It does not read your screen or perform gestures.',
+    granted: (g) => g.arcLock,
     optional: true,
   },
   {
@@ -237,11 +237,6 @@ export default function OnboardingSheet({ onClose }: { onClose: () => void }) {
                         <div className="text-sm font-semibold">{row.title}</div>
                         <div className="text-xs leading-snug text-white/55">
                           {row.detail}
-                          {row.kind === 'admin' && !granted && (
-                            <button type="button" className="block py-2 text-cyan-200" onClick={() => nativeOpenGrant('security')}>
-                              Open security settings
-                            </button>
-                          )}
                         </div>
                       </div>
                       {granted ? (
