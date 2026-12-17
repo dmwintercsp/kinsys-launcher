@@ -26,6 +26,7 @@ class KintoNotificationListener : NotificationListenerService() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
         active.sortedBy { it.postTime }.takeLast(60).forEach { onNotificationPosted(it) }
         connected = true
+        changed()
     }
 
     override fun onListenerDisconnected() {
@@ -41,6 +42,7 @@ class KintoNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val notification = sbn?.notification ?: return
         if (sbn.packageName == packageName) return
+        changed()
         forget(sbn.key)
         if (notification.flags and Notification.FLAG_ONGOING_EVENT != 0) return
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
@@ -93,6 +95,7 @@ class KintoNotificationListener : NotificationListenerService() {
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         val key = sbn?.key ?: return
         forget(key)
+        changed()
     }
 
     companion object {
@@ -106,8 +109,27 @@ class KintoNotificationListener : NotificationListenerService() {
 
         private fun clearSnapshot() {
             connected = false
+            changed()
             synchronized(intents) { intents.clear() }
             synchronized(recent) { recent.clear() }
+        }
+
+        // A pulse carries no content. Coalesce bursts and let each live surface
+        // fetch the same revision-checked snapshot through the existing bridge.
+        private val observers = java.util.WeakHashMap<KintoNativeBridge, Boolean>()
+        private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+        private val pulse = Runnable {
+            synchronized(observers) { observers.keys.toList() }.forEach { it.notificationsChanged() }
+        }
+        fun observe(bridge: KintoNativeBridge) {
+            synchronized(observers) { observers[bridge] = true }
+        }
+        private fun changed() {
+            if (!handler.hasCallbacks(pulse)) handler.postDelayed(pulse, 120)
+        }
+
+        fun current(id: String, rev: Long): Boolean = synchronized(recent) {
+            connected && recent.any { it.optString("id") == id && it.optLong("revision") == rev && !it.optBoolean("hidden") }
         }
 
         private var revision = 0L
@@ -118,6 +140,7 @@ class KintoNotificationListener : NotificationListenerService() {
                 val entry = recent.firstOrNull { it.optString("id") == id && it.optLong("revision") == rev } ?: return
                 if (value == "hide") entry.put("hidden", true)
                 else if (value.length < 12000) runCatching { entry.put("analysis", JSONObject(value)) }
+                changed()
             }
         }
 

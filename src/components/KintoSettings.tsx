@@ -20,7 +20,7 @@ const sections = [
   ['arc', 'Arc', 'Fan, swipe handle and actions', Orbit, '#ffb7a3'],
   ['panel', 'Edge Panel', 'Separate shortcut panel', PanelRight, '#b2ceff'],
   ['games', 'Game mode', 'Pause handles in games and other apps', Gamepad2, '#bae6bc'],
-  ['intelligence', 'Kinto Intelligence', 'Learning, suggestions and on-device AI', Sparkles, '#d8c5ff'],
+  ['intelligence', 'Kinto Intelligence', 'Solicitation Shield, suggestions and on-device AI', Sparkles, '#d8c5ff'],
   ['access', 'Permissions', 'Home app, overlays, lock and data', ShieldCheck, '#a4dbe9'],
   ['system', 'Preferences', 'Haptics and reset', SlidersHorizontal, '#c0c8da'],
   ['updates', 'Software update', 'Version and automatic checks', Download, '#93edda'],

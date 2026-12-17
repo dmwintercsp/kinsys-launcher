@@ -725,6 +725,33 @@ class KintoNativeBridge(
         }
     }
 
+    init {
+        if (context is MainActivity || context is KintoArcOverlayService) KintoNotificationListener.observe(this)
+    }
+
+    internal fun notificationsChanged() {
+        evaluateJs("window.dispatchEvent(new Event('kinsys-notifications'))")
+    }
+
+    // The code stays out of the clipboard preview, toast and history log.
+    @JavascriptInterface fun copySmartCode(id: String, revision: Long, code: String): Boolean {
+        if (!code.matches(Regex("[0-9]{4,8}")) || !isNotificationAccessGranted() ||
+            !KintoNotificationListener.current(id, revision)) return false
+        return runCatching {
+            val clip = android.content.ClipData.newPlainText("Kinto", code)
+            clip.description.extras = android.os.PersistableBundle().apply {
+                putBoolean("android.content.extra.IS_SENSITIVE", true)
+            }
+            context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
+            mainHandler.post { android.widget.Toast.makeText(context, "Code copied", android.widget.Toast.LENGTH_SHORT).show() }
+            true
+        }.getOrDefault(false)
+    }
+
+    @JavascriptInterface fun openSmartNotification(id: String, revision: Long): Boolean =
+        isNotificationAccessGranted() && KintoNotificationListener.current(id, revision) &&
+            KintoNotificationListener.openIntent(id, context)
+
     @JavascriptInterface fun updateBrief(id: String, revision: Long, value: String) =
         KintoNotificationListener.updateBrief(id, revision, value)
 

@@ -1,9 +1,10 @@
+import {readShield, type ShieldPreferences, type BriefNotice, urgentAction} from './solicitationShield';
 import type { InstalledApp } from '../types/launcher';
 import type { NativeNotification } from './nativeBridge';
 import type { AuraBriefPriorityItem } from './auraOrbital';
 
 export type Launch = { pkg: string; at: number; playing: boolean };
-export type Routine = {
+export type Routine = ShieldPreferences & {
   learning: boolean;
   brief: boolean;
   history: Launch[];
@@ -19,6 +20,7 @@ export function readMemory(raw: string, now = Date.now()): Routine {
   let data: Partial<Routine> = {};
   try { data = JSON.parse(raw) ?? {}; } catch { /* Ignore corrupt snapshots. */ }
   return {
+    ...readShield(data),
     learning: data.learning !== false,
     brief: data.brief !== false,
     hidden: Array.isArray(data.hidden) ? data.hidden.filter(validPkg).slice(0, 128) : [],
@@ -81,7 +83,7 @@ export function noticeKey(n: NativeNotification) {
   return JSON.stringify([n.id,n.revision,n.postedAt]);
 }
 
-export function rankBrief(notices: NativeNotification[], suggestions: Suggestion[]) {
+export function rankBrief(notices: BriefNotice[], suggestions: Suggestion[], now=Date.now()) {
   const priority: AuraBriefPriorityItem[] = [];
   const filtered: AuraBriefPriorityItem[] = [];
   for (const n of notices) {
@@ -94,7 +96,8 @@ export function rankBrief(notices: NativeNotification[], suggestions: Suggestion
       notificationId:n.id, title, summary:ai?.summary || n.text, emoji:'',
       category:n.appLabel, timeLabel:new Date(n.postedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),
       actionLabel:'Open notification', actionToast:n.appLabel, classification:ai?.classification,
-      priorityScore:(ai?.priorityScore ?? 45) + (contextual ? 5 : 0),
+      proPreview:n.proPreview,
+      priorityScore:urgentAction(n,now)?.score ?? (n.proPreview ? 5 : Math.min(70,(ai?.priorityScore ?? 45) + (contextual ? 5 : 0))),
     };
     (ai?.classification === 'SHIELDED' ? filtered : priority).push(item);
   }

@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState} from 'react';
-import {ArrowUp, ChevronDown, ChevronRight, EyeOff, Sparkles, X} from 'lucide-react';
+import {ArrowUp, ChevronDown, ChevronRight, EyeOff, ShieldCheck, Sparkles, X} from 'lucide-react';
 import type { InstalledApp } from '../types/launcher';
 import type { AuraBriefPriorityItem } from '../utils/auraOrbital';
 import {nativeAiDownload, nativeAiGenerate, nativeOpenGrant} from '../utils/nativeBridge';
+import {auditKey} from '../utils/solicitationShield';
 import {useKinto} from './useIntelligence';
 import {AppIconGlyph} from './AppIconGlyph';
 import './intelligence.css';
@@ -20,15 +21,50 @@ function ModelStatus() {
 }
 
 function BriefStatus() {
-  const {memory,access,model,count,summarized,failed,busy} = useKinto();
+  const {memory,access,model,count,summarized,failed,busy,checkingAlerts} = useKinto();
   if (!memory.brief) return <>Notification brief off</>;
   if (access === 'off') return <>Notification access is off.</>;
   if (access === 'waiting') return <>Waiting for Android to connect the notification listener.</>;
   if (access === 'checking') return <>Checking notification access…</>;
+  if (!count && checkingAlerts) return <>Checking notifications on this phone…</>;
   if (!count) return <>No eligible notifications in the current feed.</>;
   if (failed) return <>Some alerts couldn’t be summarized. Showing their original text.</>;
-  if (model !== 'available') return <>Showing original notifications without AI sorting.</>;
-  return <>{summarized} of {count} sorted on this phone{busy ? ' · Updating…' : ''}</>;
+  if (model !== 'available') return <>Using on-device rules.</>;
+  return <>{count} active · {summarized} reviewed by Nano{busy ? ' · Updating…' : ''}</>;
+}
+
+function ShieldModeControl() {
+  const {memory,change} = useKinto();
+  return <div className="ki-modes" role="group" aria-label="Shield mode">
+    {(['free','pro'] as const).map(mode=>
+      <button type="button" key={mode} aria-pressed={memory.shieldMode===mode}
+        onClick={()=>change({shieldMode:mode})}>{mode==='free'?'Free':'Pro'}</button>)}
+  </div>;
+}
+
+function ShieldLog() {
+  const {shieldedEntries,allowApp,snapshot} = useKinto();
+  const [expanded,setExpanded] = useState(false);
+  return <div className="ki-shield">
+    <div className="ki-shield-head">
+      <button type="button" className="ki-counter" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>
+        <ShieldCheck size={15}/><span>Solicitation Shield</span><b>{shieldedEntries.length}</b><ChevronDown size={13}/>
+      </button>
+      <ShieldModeControl/>
+    </div>
+    {expanded && <section className="ki-audit" aria-label="Shield log">
+      <p>{shieldedEntries.length ? 'Last 30 blocked alerts. Allowing an app lets all its notifications through.' : 'No blocked alerts yet.'}</p>
+      {shieldedEntries.map(entry=>{
+        const live = snapshot.find(n=>n.packageName===entry.packageName && auditKey(n)===entry.key);
+        return <div key={entry.key} className="ki-log-row">
+          <strong>{entry.appLabel}</strong>
+          <small>{entry.reason==='FREE_KEYWORD'?'Keyword':'Outreach or digest'} · {new Date(entry.postedAt).toLocaleString()}</small>
+          {live && <p>{[live.title,live.text].filter(Boolean).join(' · ')}</p>}
+          <button type="button" onClick={()=>allowApp(entry.packageName)}>Allow / Whitelist App</button>
+        </div>;
+      })}
+    </section>}
+  </div>;
 }
 
 export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
@@ -61,6 +97,19 @@ export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
     {memory.hidden.length>0 && <div className="ks-group">{memory.hidden.map(pkg=>
       <button key={pkg} onClick={()=>change({hidden:memory.hidden.filter(id=>id!==pkg)})}>
         <span className="truncate">{apps.find(a=>a.packageName===pkg)?.label ?? pkg}</span> Allow again</button>)}</div>}
+    <h3>Solicitation Shield</h3>
+    <div className="ks-group">
+      <div className="ks-row"><span>Shield mode<small>Pro preview · on this phone</small></span><ShieldModeControl/></div>
+      <div className="p-4 text-sm">
+        {memory.shieldMode==='free' ? 'Free filters promotions and opt-out blasts. Likely outreach stays visible with a Pro badge.' :
+          'Pro also filters cold outreach and social digests. Local rules work even without Gemini Nano.'}
+        <small>Only the AURA brief changes. The last 30 blocks keep app, time and reason on this phone. Review them in AURA.</small>
+      </div>
+    </div>
+    {memory.shieldAllowed.length>0 && <><h3>Allowed through Shield</h3>
+      <div className="ks-group">{memory.shieldAllowed.map(pkg=>
+        <button key={pkg} onClick={()=>change({shieldAllowed:memory.shieldAllowed.filter(id=>id!==pkg)})}>
+          <span className="truncate">{apps.find(a=>a.packageName===pkg)?.label ?? pkg}</span>Remove</button>)}</div></>}
     <h3>On-device AI</h3>
     <div className="ks-group">
       <ModelStatus/>
@@ -143,8 +192,7 @@ function Ask({apps,launch}:Pick<Props,'apps'|'launch'>) {
 }
 
 export function IntelligenceBrief({apps,dismiss,launch,openItem}:Props) {
-  const {suggestions,priority,filtered,hideNotice,access,memory} = useKinto();
-  const [showFiltered,setShowFiltered] = useState(false);
+  const {suggestions,priority,hideNotice,access,memory} = useKinto();
   useEffect(()=>{
     const close = (e:Event) => { e.preventDefault();e.stopImmediatePropagation();dismiss(); };
     window.addEventListener('kinsys-back',close,true);
@@ -159,6 +207,7 @@ export function IntelligenceBrief({apps,dismiss,launch,openItem}:Props) {
     return <div key={item.id} className="ki-alert">
       <button onClick={()=>{dismiss();openItem?.(item)}}>
         <small>{item.sourceLabel} · {item.timeLabel}</small>
+        {item.proPreview && <em className="ki-preview">Pro Shield Would Block</em>}
         <strong>{item.title}</strong>
         {item.summary && item.summary!==item.title && <span>{item.summary}</span>}
       </button>
@@ -169,6 +218,7 @@ export function IntelligenceBrief({apps,dismiss,launch,openItem}:Props) {
     <section role="dialog" aria-label="AURA" data-testid="aura-brief-popover" className="ki-sheet sensu-scroll">
       <header><Sparkles size={19}/>AURA<button aria-label="Close AURA" onClick={dismiss}><X size={18}/></button></header>
       <ModelStatus/>
+      <ShieldLog/>
       {suggestions.length>0 && <><h3>Likely next</h3>
         {suggestions.slice(0,2).map(({app,reason})=><button className="ki-suggestion" key={app.id} onClick={()=>go(app)}>
           <AppIconGlyph app={app} size={34}/><span>{app.label}<small>{reason}</small></span><ChevronRight size={16}/></button>)}</>}
@@ -177,8 +227,6 @@ export function IntelligenceBrief({apps,dismiss,launch,openItem}:Props) {
       {memory.brief && access==='off' && <button className="ki-link" onClick={()=>{dismiss();nativeOpenGrant('notifications')}}>Set up notification access</button>}
       <div className="ki-feed" data-testid="aura-brief-items">
         {priority.map(row)}
-        {filtered.length>0 && <><button className="ki-link" aria-expanded={showFiltered} onClick={()=>setShowFiltered(v=>!v)}>
-          Filtered by AURA · {filtered.length} <ChevronDown size={14}/></button>{showFiltered && filtered.map(row)}</>}
       </div>
       <Ask apps={apps} launch={go}/>
     </section>

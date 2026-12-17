@@ -62,3 +62,13 @@ git -C ../arc-channel diff --cached --stat
 
 3. Review the diff. Commit the metadata and APK together in that worktree and push its HEAD to `refs/heads/kinsys-updates` without force. If the publishing tool has upload limits, pass `--chunk-bytes 750000` to the script before staging. The app joins numbered parts in order and verifies the entire file.
 4. Fetch the raw feed and download its files from the same branch. Confirm the reconstructed SHA-256 and certificate. Check from the previous version on a phone. Publishing a source commit alone does not distribute a build. Never commit a keystore, credentials or signing configuration.
+
+## Solicitation Shield and AURA Smart Slice · 1.9.0
+
+With Android notification access and **Notification brief** enabled, open AURA or **Kinto Settings → Kinto Intelligence** to select Free or Pro preview. Free filters explicit campaign and promotional patterns and marks likely outreach with **Pro Shield Would Block**. Pro also filters semantic matches. Rules run locally. The existing Gemini Nano bridge supplies additional intent classification when available. These features have no cloud endpoint or account requirement.
+
+- Filtering happens before the 12-item brief limit. The original Android notifications remain intact. The counter opens a log of up to 30 recent blocks. It counts retained entries, including historical blocks from prior modes.
+- The log in RoutineMemory retains a deduplication fingerprint, app package and label, timestamp and classification reason. Bodies appear only while available from the active listener. Allowing an app removes its entries and bypasses both filters for the **entire package**. Remove exceptions in Kinto Intelligence. This is independent of hiding an app from routine suggestions.
+- In **Kinto Settings → Arc → Slices**, choose an inner slice and select **✨ AURA Smart Slice**. The default second slot already uses it. Both Android surfaces use the current brief to choose an action. A normal release copies a labeled numeric code, opens a specific active notification or opens AURA. Long holds keep their configured secondary action.
+- Code detection uses the original title and body. It recognizes 4–8 digits with a code or PIN cue, preserves leading zeros, ignores OTPs older than 15 minutes and ignores pickup PINs older than 24 hours. These are selection limits, not validity guarantees. Android controls clipboard access and retention. The launcher sets the sensitive clip flag. Model text cannot supply codes, URLs or intents.
+- Check both surfaces after granting and revoking access. Try dismissing a notification before release and cancelling a drag. Verify Nano support on the target device separately from rule-based screening.

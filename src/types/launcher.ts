@@ -109,7 +109,7 @@ export type SliceIconType =
   | 'sys-back'
   | 'sys-home'
   | 'close-panel'
-  | 'aura-smart'
+  | 'aura-smart' | 'smart-event' | 'smart-delivery' | 'smart-code'
   | 'clipboard' | 'people' | 'compass' | 'weather';
 
 export type PieAction =
@@ -123,6 +123,7 @@ export type PieAction =
   | { type: 'lock-screen' }
   | { type: 'open-assistant' }
   | { type: 'open-aura-brief' }
+  | { type: 'smart-slice' }
   | { type: 'aura-smart'; appId: string; title: string; actionToast: string }
   | { type: 'system-nav'; nav: SystemNavActionId }
   | { type: 'previous-app' }

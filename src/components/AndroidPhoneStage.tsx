@@ -29,6 +29,7 @@ import type {
 } from '../types/launcher';
 import { triggerTactileFeedback } from '../utils/haptics';
 import { EdgePanel } from './EdgePanel';
+import { useKinto } from './useIntelligence';
 import { IntelligenceBrief } from './IntelligenceBrief';
 import { KintoToolSheet } from './KintoTools';
 import type { KintoTool } from '../utils/slicesArchitect';
@@ -225,6 +226,7 @@ export function AndroidPhoneStage({
   mobileSettingsOpen = false,
   mobileSettingsOverlay,
 }: AndroidPhoneStageProps) {
+  const {smartSliceAction,executeSmartSlice} = useKinto();
   const stageRef = useRef<HTMLDivElement>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [tool, setTool] = useState<KintoTool | null>(null);
@@ -802,7 +804,11 @@ export function AndroidPhoneStage({
       return;
     }
 
-    if (isNativeShell() && !practiceMode && (action.type === 'open-aura-brief' ||
+    if (!practiceMode && action.type === 'smart-slice' && executeSmartSlice(smartSliceAction)) {
+      closePie('confirm');
+      return;
+    }
+    if (isNativeShell() && !practiceMode && (action.type === 'smart-slice' || action.type === 'open-aura-brief' ||
         action.type === 'aura-smart' || action.type === 'open-assistant' ||
         (action.type === 'system-nav' && action.nav === 'notifications'))) {
       closePie('confirm', true);

@@ -32,6 +32,8 @@ interface KintoNativeBridge {
   edgeRecentPackages?(): string;
   edgeReadText?(): string;
   edgeCopyText?(text: string): boolean;
+  copySmartCode?(id: string, revision: number, code: string): boolean;
+  openSmartNotification?(id: string, revision: number): boolean;
   edgePeople?(): string;
   edgePerson?(id: string, mode: 'remove' | 'dial' | 'message'): boolean;
   pickEdgePerson?(): void;

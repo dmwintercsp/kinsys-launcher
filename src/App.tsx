@@ -1,3 +1,4 @@
+import {bindSmartSlice} from './utils/solicitationShield';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -495,11 +496,8 @@ export default function App() {
 
   const ring1Slices = useMemo(
     () => buildPrimaryPieSlices(config, installedApps, runtime.recentAppIds, topAuraItem).map(slice =>
-      isNativeShell() && slice.isAuraSmart
-        ? {...slice, label:'AURA', subtitle:intelligence.suggestions[0]?.app.label ?? 'Right now',
-            action:{type:'open-aura-brief' as const}}
-        : slice),
-    [config, installedApps, runtime.recentAppIds, topAuraItem, intelligence.suggestions]
+      isNativeShell() ? bindSmartSlice(slice,intelligence.smartSliceAction) : slice),
+    [config, installedApps, runtime.recentAppIds, topAuraItem, intelligence.smartSliceAction]
   );
 
   const outerSlices = useMemo(
@@ -1007,8 +1005,8 @@ export default function App() {
       onNextTrack={handleNextTrack}
       onPrevTrack={handlePrevTrack}
       onOpenSettings={handleOpenSettingsFromPhone}
-      shieldTier={shieldTier}
-      onSetShieldTier={setShieldTier}
+      shieldTier={isNativeShell() ? intelligence.memory.shieldMode : shieldTier}
+      onSetShieldTier={isNativeShell() ? mode=>intelligence.change({shieldMode:mode}) : setShieldTier}
       infomaticStore={infomaticStore}
       onToggleCleanedOutreach={handleToggleCleanedOutreach}
       isParsingIncoming={isParsingIncoming}

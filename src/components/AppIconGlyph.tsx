@@ -1,5 +1,5 @@
 import {
-  Clipboard, Users, ArrowLeftRight,
+  Copy, Package, Clipboard, Users, ArrowLeftRight,
   BatteryCharging,
   Bell,
   Bluetooth,
@@ -236,6 +236,9 @@ export function SliceSymbol({ iconType, size, color, isTorchOn = false }: SliceS
       return <Home size={size} color={color} strokeWidth={strokeWidth} aria-hidden="true" />;
     case 'close-panel':
       return <X size={size} color={color} strokeWidth={strokeWidth} aria-hidden="true" />;
+    case 'smart-code': return <Copy size={size} color={color} aria-hidden="true" />;
+    case 'smart-event': return <Calendar size={size} color={color} aria-hidden="true" />;
+    case 'smart-delivery': return <Package size={size} color={color} aria-hidden="true" />;
     case 'aura-smart':
       return <Sparkles size={size} color={color} strokeWidth={strokeWidth} aria-hidden="true" />;
     default:

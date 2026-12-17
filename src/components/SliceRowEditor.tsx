@@ -34,7 +34,7 @@ const SLICE_TYPE_TABS: { id: InnerSliceKind; label: string }[] = [
   { id: 'sub-ring', label: 'App Sub-Ring' },
   { id: 'system-nav', label: 'System Nav' },
   { id: 'app-or-shizuku', label: 'App / Shizuku' },
-  { id: 'aura-smart', label: '✨ AURA Smart' },
+  { id: 'aura-smart', label: '✨ AURA Smart Slice' },
 ];
 
 export function SliceRowEditor({
@@ -83,7 +83,7 @@ export function SliceRowEditor({
                 data-testid={`slice-type-tab-${tab.id}`}
                 aria-pressed={active}
                 onClick={() => onChangeSpec({ kind: tab.id })}
-                className={`px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-2 rounded-lg text-xs font-semibold border transition-colors whitespace-normal ${
                   active
                     ? 'bg-[#111827] text-white border-[#111827]'
                     : 'bg-white text-[#374151] border-[#D8DCE3] hover:border-[#111827]'
@@ -313,10 +313,11 @@ export function SliceRowEditor({
         <div className="rounded-xl bg-[#0F172A] text-white border border-[#1E293B] p-3.5 space-y-1.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-200">
             <Sparkles size={13} aria-hidden="true" />
-            <span>AURA brief</span>
+            <span>✨ AURA Smart Slice</span>
           </div>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Open your brief, ask a question or launch a suggested app without leaving the current screen.
+            Release to copy a verification code or pickup PIN, or open an urgent notification.
+            When nothing needs attention, the slice opens your AURA brief.
           </p>
         </div>
       )}

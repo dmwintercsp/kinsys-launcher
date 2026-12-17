@@ -62,6 +62,7 @@ export interface AuraSilencedTextItem {
 }
 
 export interface AuraBriefPriorityItem {
+  proPreview?: boolean;
   sourceLabel?: string;
   id: string;
   appId: string;
