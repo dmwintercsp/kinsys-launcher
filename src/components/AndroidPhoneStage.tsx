@@ -1,3 +1,4 @@
+import { UpdateDot } from './SoftwareUpdate';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Battery,
@@ -2261,9 +2262,10 @@ export function AndroidPhoneStage({
               type="button"
               onClick={onOpenSettings}
               aria-label="Customize Kinto Launcher"
-              className="w-11 h-11 rounded-full bg-white/16 backdrop-blur-md border border-white/18 flex items-center justify-center text-white hover:bg-white/26 transition-colors"
+              className="relative w-11 h-11 rounded-full bg-white/16 backdrop-blur-md border border-white/18 flex items-center justify-center text-white hover:bg-white/26 transition-colors"
             >
               <SlidersHorizontal size={17} aria-hidden="true" />
+              <UpdateDot/>
             </button>
           ) : (
             <div className="w-11" />

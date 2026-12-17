@@ -38,3 +38,27 @@ Build the Arc test package with `gradle -ParcTest=true assembleDebug`. Open Kint
 - Local ranking uses time of day, weekday versus weekend, media playback and repeated app sequences within 15 minutes. A sequence needs two observations. Other suggestions require three launches across two or more days. AURA preserves explicit pins and fills automatic slots after favorites. Arc opens the same brief over other apps.
 - AURA can show up to 12 active notifications with Notification access. Gemini Nano can summarize and prioritize alerts when available. The listener shares analysis in process memory and rejects results for superseded revisions. Hiding an item affects the brief only.
 - App search and suggested next actions work without Gemini Nano. Free-form questions use the on-device model. Closing the brief ends the conversation. Model output cannot execute launcher actions.
+
+## Software update · Arc test channel from 1.8.0
+
+Install the first updater build over the existing **KinSys Arc Test** app. Keep the app installed to retain local data. In **Kinto Settings → Software update**, check manually or leave automatic checks enabled. The launcher checks the public GitHub feed at most every 12 hours on resume. A dot on the settings button indicates an available build. Select Download, grant install access to KinSys Arc Test if Android asks, return and select Install update. Confirm in Android. A cancelled install remains available for retry while cached.
+
+Only the Arc test variant includes the installer permission and file provider. The home bridge accepts commands only. A worker reads [arc.json](https://raw.githubusercontent.com/dmwintercsp/kinsys-launcher/kinsys-updates/arc.json) over HTTPS and derives the download path from the numeric version. A staged APK must match byte count, SHA-256, application ID, name, strictly newer version code, installed signer and pinned test certificate. The GitHub metadata is public and unsigned. The app authenticates the APK separately. Ordinary debug, side-by-side and release packages are outside this channel.
+
+### Publish a new signed test build
+
+1. On `kinsys-webview`, increment both the three-part version name and code. Build with the original private Arc signing key available to Gradle. Run `gradle -ParcTest=true assembleDebug testDebugUnitTest` and the web checks above. A freshly generated debug key cannot update installed copies.
+2. With Android SDK build-tools on PATH, run the following from the source checkout. Use a new worktree or reuse a clean, up-to-date one. Each version has its own immutable folder.
+
+```sh
+git fetch origin kinsys-updates
+git worktree add --detach ../arc-channel origin/kinsys-updates
+python3 scripts/stage_arc_update.py app/build/outputs/apk/debug/app-debug.apk ../arc-channel "Release notes"
+git -C ../arc-channel add arc.json
+version=$(python3 -c 'import json; print(json.load(open("../arc-channel/arc.json"))["versionName"])')
+git -C ../arc-channel add -f "builds/$version/"
+git -C ../arc-channel diff --cached --stat
+```
+
+3. Review the diff. Commit the metadata and APK together in that worktree and push its HEAD to `refs/heads/kinsys-updates` without force. If the publishing tool has upload limits, pass `--chunk-bytes 750000` to the script before staging. The app joins numbered parts in order and verifies the entire file.
+4. Fetch the raw feed and download its files from the same branch. Confirm the reconstructed SHA-256 and certificate. Check from the previous version on a phone. Publishing a source commit alone does not distribute a build. Never commit a keystore, credentials or signing configuration.

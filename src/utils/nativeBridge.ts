@@ -17,6 +17,8 @@ import type {
 } from '../types/launcher';
 
 interface KintoNativeBridge {
+  getUpdateState?(): string;
+  updateAction?(action: string): void;
   getHomeInsets?(): string;
   readRoutine?(): string;
   writeRoutine?(json: string): void;

@@ -1,3 +1,4 @@
+import { SoftwareUpdate, useUpdateState } from './SoftwareUpdate';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight, House, Orbit, LayoutGrid, PanelRight, Gamepad2, ShieldCheck,
   SlidersHorizontal, Eclipse, Search, ArrowUp, ArrowDown, X } from 'lucide-react';
@@ -10,7 +11,7 @@ import { SensuAiArtifact } from './SensuAiArtifact';
 import './kintoSettings.css';
 import { IntelligenceSettings } from './IntelligenceBrief';
 import { useKinto } from './useIntelligence';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Download } from 'lucide-react';
 
 const sections = [
   ['home', 'Home screen', 'Clock, cards and local weather', House, '#9fd6ff'],
@@ -22,6 +23,7 @@ const sections = [
   ['intelligence', 'Kinto Intelligence', 'Learning, suggestions and on-device AI', Sparkles, '#d8c5ff'],
   ['access', 'Permissions', 'Home app, overlays, lock and data', ShieldCheck, '#a4dbe9'],
   ['system', 'Preferences', 'Haptics and reset', SlidersHorizontal, '#c0c8da'],
+  ['updates', 'Software update', 'Version and automatic checks', Download, '#93edda'],
 ] as const;
 export type Page = 'index' | typeof sections[number][0];
 export const titleFor = (page: Page) => sections.find(([id]) => id === page)?.[1] ?? 'Kinto Settings';
@@ -33,6 +35,7 @@ type Props = {
 };
 
 export function SettingsIndex({config, navigate}: Pick<Props, 'config' | 'navigate'>) {
+  const [build] = useUpdateState();
   const status = {arc: config.arcEnabled, panel: config.panelEnabled, games: config.hideEdgeInGames,
     aura: config.artifactEnabled};
   return <div className="ks-index sensu-scroll">
@@ -40,10 +43,10 @@ export function SettingsIndex({config, navigate}: Pick<Props, 'config' | 'naviga
       <section key={group}>
         <h3>{group}</h3>
         <div className="ks-group">
-          {sections.slice(i*3, i*3+3).map(([page, title, detail, Icon, color]) =>
+          {sections.slice(i*3, i===2 ? sections.length : i*3+3).filter(([id])=>id!=='updates'||build).map(([page, title, detail, Icon, color]) =>
             <button key={page} type="button" data-testid={'settings-'+page} onClick={()=>navigate(page)}>
               <span className="ks-symbol" style={{color,background:color+'15'}}><Icon size={20} strokeWidth={1.7}/></span>
-              <span className="grow text-left">{title}<small>{detail}</small></span>
+              <span className="grow text-left">{title}<small>{page==='updates' && build?.version ? (build.next ? 'Update available · '+build.next : 'KinSys Arc Test · '+build.version) : detail}</small></span>
               {page in status && <span className="text-xs" style={{color:status[page as keyof typeof status] ? color : '#98a1b1'}}>
                 {status[page as keyof typeof status] ? 'On' : 'Off'}
               </span>}
@@ -150,6 +153,7 @@ export function SettingsPage({page, config:c, update, apps, navigate, reset, chi
     <div className="ks-side">{values.map(value=><button key={value} type="button" aria-pressed={c[key]===value}
       onClick={()=>update({[key]:value})}>{value}</button>)}</div>;
   return <div className="ks-page sensu-scroll" data-testid={'settings-page-'+page}>
+    {page==='updates' && <SoftwareUpdate/>}
     {page==='intelligence' && <IntelligenceSettings apps={apps}/>}
     {page==='home' && <>
       <h3>At a glance</h3>

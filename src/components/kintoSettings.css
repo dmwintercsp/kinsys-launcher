@@ -45,3 +45,14 @@
   .ks-index,.ks-page { animation:ks-arrive 145ms ease-out }
   @keyframes ks-arrive { from {opacity:0;transform:translateY(6px)} }
 }
+
+.ks-update { border:var(--rule); background:linear-gradient(140deg,#153039,#131b2a 75%); border-radius:24px; padding:22px }
+.ks-update h3 { margin:16px 0 6px; color:#9edbd4 }
+.ks-update [role=status] { font-size:23px; letter-spacing:-.03em; line-height:1.2 }
+.ks-update p { padding:0; color:#b4c1cd }
+.ks-update [role=alert] { color:#ffc2ab }
+.ks-update progress { width:100%; height:6px; accent-color:#93edda }
+.ks-notes { border-top:var(--rule); padding:15px 0 6px; margin:16px 0 6px; font-size:14px }
+.ks-notes p { white-space:pre-line; overflow-wrap:anywhere }
+.ks-update button { display:block; width:100%; padding:13px; background:#93edda; color:#0d252d; border-radius:14px; font-size:14px; font-weight:600; margin-top:18px }
+.ks-update button+button { background:#ffffff0b; color:#d5e1ee; margin-top:8px }

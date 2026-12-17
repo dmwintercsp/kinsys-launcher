@@ -21,8 +21,13 @@ android {
         minSdk = 29
         targetSdk = 35
         manifestPlaceholders["launcherLabel"] = "@string/app_name"
-        versionCode = 19
-        versionName = "1.7.1"
+        versionCode = 20
+        versionName = "1.8.0"
+    }
+
+    if (providers.gradleProperty("arcTest").orNull == "true") {
+        sourceSets.getByName("debug").manifest.srcFile("src/arcTest/AndroidManifest.xml")
+        sourceSets.getByName("debug").res.srcDir("src/arcTest/res")
     }
 
     signingConfigs {
@@ -109,6 +114,8 @@ val buildLauncherWeb by tasks.registering(Exec::class) {
 val bundleLauncherWeb by tasks.registering(Sync::class) {
     dependsOn(buildLauncherWeb)
     from(rootProject.file("dist-android"))
+    // Reference recordings and screenshots from the export are never used at runtime.
+    exclude("assets/aistudio/**")
     into(file("src/main/assets/www"))
 }
 tasks.named("preBuild") { dependsOn(bundleLauncherWeb) }

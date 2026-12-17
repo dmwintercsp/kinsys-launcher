@@ -34,6 +34,14 @@ class KintoNativeBridge(
      *  overlay's bridge is hosted by a Service instead. */
     private val activity: Activity? get() = context as? Activity
 
+    @JavascriptInterface
+    fun getUpdateState(): String = (context as? MainActivity)?.let { KintoUpdates.state(it) } ?: "{}"
+
+    @JavascriptInterface
+    fun updateAction(action: String) {
+        (context as? MainActivity)?.let { KintoUpdates.action(it, action) }
+    }
+
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     @Volatile internal var homeInsets = androidx.core.graphics.Insets.NONE

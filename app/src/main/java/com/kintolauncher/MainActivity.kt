@@ -193,6 +193,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        KintoUpdates.resume(applicationContext) {
+            runOnUiThread { if (!isDestroyed && pageLoaded) signal("kinsys-update") }
+        }
         signal("kinsys-resume")
         // The launcher's own designed handle shows here — the overlay
         // tab steps aside so there is never a double tab at home.
