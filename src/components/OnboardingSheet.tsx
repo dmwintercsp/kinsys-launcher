@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import {
   nativeAiDownload,
-  nativeGetAiStatus,
+  getKintoNative,
   nativeGetGrantStatus,
   nativeOpenGrant,
   nativeRequestDefaultHome,
@@ -63,7 +63,7 @@ const GRANT_ROWS: Array<{
     kind: 'write-settings',
     icon: Sun,
     title: 'Brightness & rotation',
-    detail: 'Lets the Vane sliders change real screen brightness and auto-rotate.',
+    detail: 'Lets the Arc sliders change real screen brightness and auto-rotate.',
     granted: (g) => g.writeSettings,
   },
   {
@@ -131,12 +131,20 @@ export default function OnboardingSheet({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const tick = () => {
       setGrants(nativeGetGrantStatus());
-      setAi(nativeGetAiStatus());
+      if (step === 3) getKintoNative()?.checkModel?.();
     };
+    const status = (event: Event) => {
+      const state = (event as CustomEvent).detail;
+      setAi({status:state,downloading:state==='downloading'});
+    };
+    window.addEventListener('kinsys-ai-status',status);
     tick();
     const id = window.setInterval(tick, 2000);
-    return () => window.clearInterval(id);
-  }, []);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('kinsys-ai-status',status);
+    };
+  }, [step]);
 
   const finish = (value: 'done' | 'skipped') => {
     markOnboardingComplete(value);
@@ -173,14 +181,12 @@ export default function OnboardingSheet({ onClose }: { onClose: () => void }) {
           {step === 0 && (
             <div>
               <div className="font-display text-3xl font-bold tracking-tight">
-                Kinto, for real this time
+                Welcome to Kinto
               </div>
               <p className="mt-3 text-sm leading-relaxed text-white/70">
-                This takes a minute: make Kinto your home app, grant the few
-                permissions its controls need, and switch on the on-device AI
-                that powers your Aura brief and shield. Everything runs on
-                your phone — no account, no API key, nothing leaves the
-                device.
+                Choose Kinto as your home app and enable the tools you want.
+                Kinto learns your app routine on this phone. You can pause
+                learning or erase its history in Kinto Intelligence.
               </p>
             </div>
           )}
@@ -265,10 +271,9 @@ export default function OnboardingSheet({ onClose }: { onClose: () => void }) {
                 <Sparkles size={22} className="text-[#D94826]" /> Aura, on-device
               </div>
               <p className="mt-3 text-sm leading-relaxed text-white/70">
-                Aura sorts what comes in — urgent replies surface, spam and
-                cold outreach get shielded — using Gemini Nano right on this
-                phone. It's the engine behind the Pro AI features, and it
-                costs nothing to run.
+                Kinto learns from apps you launch on this phone. Manage or erase this
+                history in Kinto Intelligence. With notification access, AURA can use
+                Gemini Nano to summarize alerts and group promotions in your brief.
               </p>
               <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
                 {ai?.status === 'available' && (
@@ -296,11 +301,11 @@ export default function OnboardingSheet({ onClose }: { onClose: () => void }) {
                     Wi-Fi. You can finish setup and it will keep going.
                   </div>
                 )}
-                {(!ai || ai.status === 'unavailable') && (
+                {!ai && <p>Checking Gemini Nano…</p>}
+                {ai?.status === 'unavailable' && (
                   <div className="text-sm text-white/80">
-                    On-device AI isn't available on this phone, so Aura's
-                    smart sorting stays off — everything else works as
-                    normal, and nothing is faked.
+                    Gemini Nano is unavailable. Routine suggestions, app search
+                    and the original notification text still work.
                   </div>
                 )}
               </div>
@@ -313,9 +318,8 @@ export default function OnboardingSheet({ onClose }: { onClose: () => void }) {
                 You're set
               </div>
               <p className="mt-3 text-sm leading-relaxed text-white/70">
-                Kinto is your launcher now. Pull the Vane edge for controls,
-                open the drawer for your real apps, and let Aura keep the
-                noise down.
+                Swipe in from Arc for controls. Tap AURA to see your brief,
+                ask a question or find an app.
               </p>
             </div>
           )}

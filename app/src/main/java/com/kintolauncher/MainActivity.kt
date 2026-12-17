@@ -186,6 +186,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        signal("kinsys-pause")
         KintoArcOverlayService.setLauncherForeground(false)
         bridge?.stopSensors()
         super.onPause()

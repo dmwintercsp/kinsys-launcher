@@ -29,6 +29,7 @@ import {
 } from '../utils/kintoAIBridge';
 import { triggerTactileFeedback } from '../utils/haptics';
 import { getVaneThemePalette } from '../utils/vaneThemes';
+import { useKinto } from './useIntelligence';
 import { isNativeShell } from '../utils/nativeBridge';
 import { AppIconGlyph, renderLucideAppIcon } from './AppIconGlyph';
 import { SensuAiArtifact, type SensuAiArtifactHandle } from './SensuAiArtifact';
@@ -129,8 +130,9 @@ export function AuraHomeCluster({
   });
 
   // Resolve 4 Pinned Anchors from Inner Ring apps & N strictly deduplicated live-context items
-  const pinnedAnchors = useMemo(() => resolvePinnedAnchors(config, apps, 4).map(anchor =>
-    isNativeShell() ? { ...anchor, actionPill: `Open ${anchor.app.label}` } : anchor), [config, apps]);
+  const {suggestions} = useKinto();
+  const pinnedAnchors = useMemo(() => resolvePinnedAnchors(config, apps, 4, isNativeShell() ? suggestions.map(s => s.app.id) : undefined).map(anchor =>
+    isNativeShell() ? { ...anchor, actionPill: `Open ${anchor.app.label}` } : anchor), [config, apps, suggestions]);
   const pinnedAnchorIds = useMemo(() => pinnedAnchors.map((a) => a.app.id), [pinnedAnchors]);
   const contextSatellites = useMemo(
     () =>

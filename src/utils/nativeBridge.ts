@@ -17,6 +17,10 @@ import type {
 } from '../types/launcher';
 
 interface KintoNativeBridge {
+  readRoutine?(): string;
+  writeRoutine?(json: string): void;
+  checkModel?(): void;
+  updateBrief?(id: string, revision: number, value: string): void;
   /** JSON array string: [{ packageName, label }] for every launcher app. */
   getInstalledApps(): string;
   showLauncherSettings?(): void;
@@ -758,6 +762,7 @@ export interface NativeGrantStatus {
   writeSettings: boolean;
   dndAccess: boolean;
   notificationAccess: boolean;
+  listenerConnected?: boolean;
   usageAccess: boolean;
   arcLock: boolean;
   deviceAdmin: boolean;
@@ -776,6 +781,7 @@ export function nativeGetGrantStatus(): NativeGrantStatus | null {
       writeSettings: parsed?.writeSettings === true,
       dndAccess: parsed?.dndAccess === true,
       notificationAccess: parsed?.notificationAccess === true,
+      listenerConnected: parsed?.listenerConnected === true,
       usageAccess: parsed?.usageAccess === true,
       arcLock: parsed?.arcLock === true,
       deviceAdmin: parsed?.deviceAdmin === true,
@@ -822,6 +828,9 @@ export function nativeRequestDefaultHome(): void {
 }
 
 export interface NativeNotification {
+  revision?: number;
+  hidden?: boolean;
+  analysis?: import('./kintoAIBridge').KintoParsedResult;
   id: string;
   packageName: string;
   appLabel: string;

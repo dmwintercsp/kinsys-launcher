@@ -28,6 +28,7 @@ import type {
 } from '../types/launcher';
 import { triggerTactileFeedback } from '../utils/haptics';
 import { EdgePanel } from './EdgePanel';
+import { IntelligenceBrief } from './IntelligenceBrief';
 import { KintoToolSheet } from './KintoTools';
 import type { KintoTool } from '../utils/slicesArchitect';
 import { getKintoNative, isNativeShell, type NativeMediaSession } from '../utils/nativeBridge';
@@ -785,6 +786,15 @@ export function AndroidPhoneStage({
       return;
     }
 
+    if (isNativeShell() && !practiceMode && (action.type === 'open-aura-brief' ||
+        action.type === 'aura-smart' || action.type === 'open-assistant' ||
+        (action.type === 'system-nav' && action.nav === 'notifications'))) {
+      closePie('confirm', true);
+      onSetDrawerOpen(false);
+      onCloseApp();
+      onSetAssistantOpen(true);
+      return;
+    }
     if (!practiceMode && (action.type === 'open-drawer' ||
         (action.type === 'system-nav' && action.nav === 'all-apps'))) {
       closePie('confirm', true);
@@ -1649,10 +1659,10 @@ export function AndroidPhoneStage({
 
   // Only a menu that remains after release needs keyboard and Back focus.
   useEffect(() => {
-    if (arcOverlayMode && (tool || drawerOpen || (pieState.isOpen && pieState.isSticky))) {
+    if (arcOverlayMode && (runtime.assistantOpen || tool || drawerOpen || (pieState.isOpen && pieState.isSticky))) {
       getKintoNative()?.focusArcMenu?.();
     }
-  }, [arcOverlayMode, drawerOpen, tool, pieState.isOpen, pieState.isSticky]);
+  }, [arcOverlayMode, runtime.assistantOpen, drawerOpen, tool, pieState.isOpen, pieState.isSticky]);
 
   const dismissDrawer = () => {
     onSetDrawerOpen(false);
@@ -1833,7 +1843,7 @@ export function AndroidPhoneStage({
     screenLocked: runtime.screenLocked,
     pieOpen: pieState.isOpen,
   });
-  const handlesVisible = !arcOverlayMode && !panelOpen && !tool && edgeAvailability.available;
+  const handlesVisible = !arcOverlayMode && !panelOpen && !tool && !runtime.assistantOpen && edgeAvailability.available;
   const homeScreenVisible =
     !arcOverlayMode &&
     !drawerOpen &&
@@ -2124,7 +2134,7 @@ export function AndroidPhoneStage({
           <AuraHomeCluster
             config={config}
             apps={apps}
-            briefOpen={runtime.assistantOpen}
+            briefOpen={!isNativeShell() && runtime.assistantOpen}
             onSetBriefOpen={onSetAssistantOpen}
             onLaunchApp={onLaunchApp}
             onOpenBriefItem={onOpenBriefItem}
@@ -2272,6 +2282,11 @@ export function AndroidPhoneStage({
       {panelOpen && <EdgePanel apps={arcOverlayMode ? apps.filter(a=>a.id!=='sudoku') : apps}
         left={panelLeft} weather={weather} launch={onLaunchApp}
         dismiss={()=>{setPanelOpen(false);onPieClosed?.();}}/>}
+      {isNativeShell() && runtime.assistantOpen && (
+        <IntelligenceBrief apps={arcOverlayMode ? apps.filter(a=>a.id!=='sudoku') : apps}
+          dismiss={() => { onSetAssistantOpen(false); onPieClosed?.(); }}
+          launch={onLaunchApp} openItem={onOpenBriefItem} />
+      )}
       {tool && <KintoToolSheet tool={tool} weather={weather} dismiss={()=>{setTool(null);onPieClosed?.();}}/>}
 
       {/* Sensu Radial Pie Overlay */}

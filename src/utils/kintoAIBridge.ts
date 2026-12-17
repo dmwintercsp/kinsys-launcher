@@ -507,11 +507,12 @@ const PARSER_JSON_SHAPE = `{
  * through the KintoNative bridge. No server, no API key, nothing leaves
  * the phone. Throws honest, specific errors when the model is not ready.
  */
-async function parseIncomingOnDevice(
+export async function parseIncomingOnDevice(
   input: KintoIncomingInput,
-  trimmed: string
+  trimmed: string,
+  ready = false
 ): Promise<ParseIncomingApiResponse> {
-  const status = nativeGetAiStatus();
+  const status = ready ? { status: 'available', downloading: false } : nativeGetAiStatus();
   if (!status || status.status === 'unavailable') {
     throw new Error('On-device AI is not available on this phone.');
   }

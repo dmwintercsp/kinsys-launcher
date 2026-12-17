@@ -8,6 +8,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 
 /**
  * On-device AI: Gemini Nano through the ML Kit GenAI Prompt API (AICore).
@@ -26,7 +29,15 @@ object KintoAiEngine {
     var downloadInFlight: Boolean = false
         private set
 
-    private fun client(): GenerativeModel =
+    private val inference = Mutex()
+
+    fun checkAsync(report: (String) -> Unit) {
+        scope.launch {
+            report(if (downloadInFlight) "downloading" else status())
+        }
+    }
+
+    @Synchronized private fun client(): GenerativeModel =
         model ?: Generation.getClient().also { model = it }
 
     /** One of: available | downloadable | downloading | unavailable. */
@@ -73,7 +84,7 @@ object KintoAiEngine {
     fun generateAsync(prompt: String, onResult: (Result<String>) -> Unit) {
         scope.launch {
             try {
-                val response = client().generateContent(prompt)
+                val response = withTimeout(45_000L) { inference.withLock { client().generateContent(prompt) } }
                 val text = response.candidates.firstOrNull()?.text
                     ?: throw IllegalStateException("The on-device model returned an empty response.")
                 onResult(Result.success(text))

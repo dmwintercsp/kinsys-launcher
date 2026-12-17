@@ -463,6 +463,15 @@ class KintoNativeBridge(
     // On-device AI (Gemini Nano via ML Kit GenAI / AICore)
     // ------------------------------------------------------------------
 
+    @JavascriptInterface fun readRoutine(): String = RoutineMemory.read(context)
+    @JavascriptInterface fun writeRoutine(json: String) = RoutineMemory.save(context, json)
+
+    @JavascriptInterface fun checkModel() {
+        KintoAiEngine.checkAsync { state ->
+            evaluateJs("window.dispatchEvent(new CustomEvent('kinsys-ai-status',{detail:'$state'}))")
+        }
+    }
+
     /** JSON: { status: available|downloadable|downloading|unavailable, downloading: bool } */
     @JavascriptInterface
     fun getAiStatus(): String {
@@ -585,6 +594,7 @@ class KintoNativeBridge(
             result.put("dndAccess", false)
         }
         result.put("notificationAccess", isNotificationAccessGranted())
+        result.put("listenerConnected", KintoNotificationListener.connected)
         result.put("usageAccess", isUsageAccessGranted())
         try {
             val policy =
@@ -702,9 +712,14 @@ class KintoNativeBridge(
         }
     }
 
+    @JavascriptInterface fun updateBrief(id: String, revision: Long, value: String) =
+        KintoNotificationListener.updateBrief(id, revision, value)
+
     /** JSON array of recent notifications captured by the listener. */
     @JavascriptInterface
-    fun getRecentNotifications(): String = KintoNotificationListener.recentAsJson()
+    fun getRecentNotifications(): String =
+        if (isNotificationAccessGranted() && KintoNotificationListener.connected)
+            KintoNotificationListener.recentAsJson() else "[]"
 
     /**
      * Opens the exact conversation/event a captured notification came

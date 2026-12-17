@@ -20,9 +20,28 @@ import org.json.JSONObject
  */
 class KintoNotificationListener : NotificationListenerService() {
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        clearSnapshot()
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        active.sortedBy { it.postTime }.takeLast(60).forEach { onNotificationPosted(it) }
+        connected = true
+    }
+
+    override fun onListenerDisconnected() {
+        clearSnapshot()
+        super.onListenerDisconnected()
+    }
+
+    override fun onDestroy() {
+        clearSnapshot()
+        super.onDestroy()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val notification = sbn?.notification ?: return
         if (sbn.packageName == packageName) return
+        forget(sbn.key)
         if (notification.flags and Notification.FLAG_ONGOING_EVENT != 0) return
         if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
 
@@ -58,10 +77,11 @@ class KintoNotificationListener : NotificationListenerService() {
 
         val entry = JSONObject()
         entry.put("id", sbn.key)
+        entry.put("revision", ++revision)
         entry.put("packageName", sbn.packageName)
         entry.put("appLabel", appLabel)
         entry.put("title", title)
-        entry.put("text", text)
+        entry.put("text", text.take(1500))
         entry.put("postedAt", sbn.postTime)
         synchronized(recent) {
             recent.removeAll { it.optString("id") == sbn.key }
@@ -72,12 +92,35 @@ class KintoNotificationListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
         val key = sbn?.key ?: return
-        synchronized(intents) {
-            intents.remove(key)
-        }
+        forget(key)
     }
 
     companion object {
+        @Volatile var connected = false
+            private set
+
+        private fun forget(key: String) {
+            synchronized(intents) { intents.remove(key) }
+            synchronized(recent) { recent.removeAll { it.optString("id") == key } }
+        }
+
+        private fun clearSnapshot() {
+            connected = false
+            synchronized(intents) { intents.clear() }
+            synchronized(recent) { recent.clear() }
+        }
+
+        private var revision = 0L
+
+        // Only a still-active revision may receive a model result. Never persist messages.
+        fun updateBrief(id: String, rev: Long, value: String) {
+            synchronized(recent) {
+                val entry = recent.firstOrNull { it.optString("id") == id && it.optLong("revision") == rev } ?: return
+                if (value == "hide") entry.put("hidden", true)
+                else if (value.length < 12000) runCatching { entry.put("analysis", JSONObject(value)) }
+            }
+        }
+
         private val recent = ArrayDeque<JSONObject>()
         private val intents = LinkedHashMap<String, PendingIntent>()
 

@@ -13,8 +13,6 @@ import {
 import {
   isNativeShell,
   nativeCloseArcOverlay,
-  nativeGetAiStatus,
-  nativeGetRecentNotifications,
   nativeGetShizukuStatus,
   nativeLaunch,
   nativeLaunchApp,
@@ -91,6 +89,7 @@ import {
   getTopPriorityItem,
   parseIncomingWithKintoAI,
 } from './utils/kintoAIBridge';
+import { Intelligence, useIntelligence } from './components/useIntelligence';
 import { AndroidPhoneStage } from './components/AndroidPhoneStage';
 import { AppearancePanel } from './components/AppearancePanel';
 import { KotlinSourcePanel } from './components/KotlinSourcePanel';
@@ -211,7 +210,7 @@ export default function App() {
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(
     () => isNativeShell() && !isOnboardingComplete()
   );
-  const [infomaticStore, setInfomaticStore] = useState<KintoInfomaticStore>(
+  const [previewStore, setInfomaticStore] = useState<KintoInfomaticStore>(
     createInitialInfomaticStore
   );
   const [mediaSession, setMediaSession] = useState<NativeMediaSession | null>(null);
@@ -488,11 +487,19 @@ export default function App() {
     activeThemePalette,
   ]);
 
+  const intelligence = useIntelligence(installedApps, runtime.isPlaying, ARC_MODE, runtime.assistantOpen, mobileSheetOpen);
+  const infomaticStore = useMemo(() => isNativeShell()
+    ? {...previewStore, priorityItems:intelligence.priority} : previewStore,
+    [previewStore, intelligence.priority]);
   const topAuraItem = useMemo(() => getTopPriorityItem(infomaticStore), [infomaticStore]);
 
   const ring1Slices = useMemo(
-    () => buildPrimaryPieSlices(config, installedApps, runtime.recentAppIds, topAuraItem),
-    [config, installedApps, runtime.recentAppIds, topAuraItem]
+    () => buildPrimaryPieSlices(config, installedApps, runtime.recentAppIds, topAuraItem).map(slice =>
+      isNativeShell() && slice.isAuraSmart
+        ? {...slice, label:'AURA', subtitle:intelligence.suggestions[0]?.app.label ?? 'Right now',
+            action:{type:'open-aura-brief' as const}}
+        : slice),
+    [config, installedApps, runtime.recentAppIds, topAuraItem, intelligence.suggestions]
   );
 
   const outerSlices = useMemo(
@@ -530,6 +537,7 @@ export default function App() {
         return;
       }
       rememberLaunch(app.packageName);
+      intelligence.learn(app.packageName);
       setDrawerOpen(false);
       setRuntime((prev) => ({
         ...prev,
@@ -855,10 +863,13 @@ export default function App() {
     target: import('./utils/auraOrbital').AuraDropTarget
   ) => {
     if (target.notificationId && nativeOpenNotification(target.notificationId)) {
+      intelligence.hideNotice(target.notificationId);
+      if (target.sourcePackage) intelligence.learn(target.sourcePackage);
       return;
     }
     if (target.sourcePackage) {
-      if (!nativeLaunch(target.sourcePackage)) showShizukuStatusPill('Notification no longer available');
+      if (nativeLaunch(target.sourcePackage)) intelligence.learn(target.sourcePackage);
+      else showShizukuStatusPill('Notification no longer available');
       return;
     }
     handleLaunchApp(target.app);
@@ -866,10 +877,13 @@ export default function App() {
 
   const handleOpenBriefItem = (item: AuraBriefPriorityItem) => {
     if (item.notificationId && nativeOpenNotification(item.notificationId)) {
+      intelligence.hideNotice(item.notificationId);
+      if (item.sourcePackage) intelligence.learn(item.sourcePackage);
       return;
     }
     if (item.sourcePackage) {
-      if (!nativeLaunch(item.sourcePackage)) showShizukuStatusPill('Notification no longer available');
+      if (nativeLaunch(item.sourcePackage)) intelligence.learn(item.sourcePackage);
+      else showShizukuStatusPill('Notification no longer available');
       return;
     }
     const targetApp = appsByIdMap.get(item.appId);
@@ -910,76 +924,6 @@ export default function App() {
     }
   };
 
-  // KinSys live feed: real notifications, classified on-device into the
-  // Aura brief / shield digest. Only runs in the shell, only when the
-  // on-device model is ready, and only for notifications that arrive
-  // after the first pass (the existing backlog is never re-processed).
-  const processedNotificationIdsRef = useRef<Set<string>>(new Set());
-  const notificationWatermarkRef = useRef<number>(0);
-  const notificationSyncBusyRef = useRef(false);
-  useEffect(() => {
-    if (!isNativeShell() || ARC_MODE) return;
-    let cancelled = false;
-    const NOISE_PACKAGES = new Set([
-      'android',
-      'com.android.systemui',
-      'com.android.shell',
-      'com.kintolauncher',
-    ]);
-    const sync = async () => {
-      if (notificationSyncBusyRef.current || cancelled) return;
-      if (nativeGetAiStatus()?.status !== 'available') return;
-      const items = nativeGetRecentNotifications();
-      if (notificationWatermarkRef.current === 0) {
-        notificationWatermarkRef.current = items.reduce(
-          (max, n) => Math.max(max, n.postedAt),
-          Date.now()
-        );
-        for (const n of items) processedNotificationIdsRef.current.add(n.id);
-        return;
-      }
-      const fresh = items
-        .filter(
-          (n) =>
-            n.postedAt >= notificationWatermarkRef.current &&
-            !processedNotificationIdsRef.current.has(n.id) &&
-            !NOISE_PACKAGES.has(n.packageName) &&
-            (n.text.trim().length > 0 || n.title.trim().length > 0)
-        )
-        .slice(0, 3);
-      if (fresh.length === 0) return;
-      notificationSyncBusyRef.current = true;
-      try {
-        for (const n of fresh) {
-          processedNotificationIdsRef.current.add(n.id);
-          if (cancelled) break;
-          const isMessageApp = /messag|sms|text|chat/i.test(
-            `${n.packageName} ${n.appLabel}`
-          );
-          await handleSimulateIncoming({
-            text: n.text || n.title,
-            source: isMessageApp ? 'sms' : 'notification',
-            sender: n.title || n.appLabel,
-            notificationId: n.id,
-            sourcePackage: n.packageName,
-            sourceLabel: n.appLabel,
-          });
-        }
-      } finally {
-        notificationSyncBusyRef.current = false;
-      }
-    };
-    const timer = window.setInterval(sync, 15000);
-    sync();
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-    // Runs once on mount; handleSimulateIncoming is stable enough for the
-    // poll loop (it only writes through setState).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   const mobileSettingsSheetEl = !isStudioLayout ? (
     <MobileSettingsSheet
       open={mobileSheetOpen}
@@ -1009,6 +953,7 @@ export default function App() {
   ) : null;
 
   const phoneStage = (
+    <Intelligence.Provider value={intelligence}>
     <AndroidPhoneStage
       config={effectiveConfig}
       wallpaper={wallpaper}
@@ -1096,6 +1041,7 @@ export default function App() {
       arcOverlayMode={ARC_MODE}
       onPieClosed={ARC_MODE ? () => nativeCloseArcOverlay() : undefined}
     />
+    </Intelligence.Provider>
   );
 
   // Arc overlay window: only the stage (handles + pie), transparent.

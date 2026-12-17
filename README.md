@@ -29,3 +29,12 @@ Home sets the wallpaper window flag. The local HTTPS asset origin serves the tra
 Notification access also lets the existing Aura listener read notifications. Overlay, microphone, location, device admin and Shizuku permissions serve separate optional features. Grant only those you want.
 
 On a physical device, check wallpaper motion, hinge transitions, edge gestures, app launches, brightness, volume and a playing media session. The JVM tests exercise Android plumbing separately from browser rendering.
+
+## Kinto Intelligence (1.7.0)
+
+Build the Arc test package with `gradle -ParcTest=true assembleDebug`. Open Kinto Settings → Kinto Intelligence to pause learning, see the current reasons for suggestions, exclude an app, clear learning history or check Gemini Nano.
+
+- Learning starts enabled. Successful launches through Kinto contribute a package name, timestamp and media playback flag. The app keeps up to 480 launches in its private Android no-backup directory and prunes entries older than 28 days on refresh. Clearing history leaves pins and exclusions intact. Android Usage access is separate and does not populate this history.
+- Local ranking uses time of day, weekday versus weekend, media playback and repeated app sequences within 15 minutes. A sequence needs two observations. Other suggestions require three launches across two or more days. AURA preserves explicit pins and fills automatic slots after favorites. Arc opens the same brief over other apps.
+- AURA can show up to 12 active notifications with Notification access. Gemini Nano can summarize and prioritize alerts when available. The listener shares analysis in process memory and rejects results for superseded revisions. Hiding an item affects the brief only.
+- App search and suggested next actions work without Gemini Nano. Free-form questions use the on-device model. Closing the brief ends the conversation. Model output cannot execute launcher actions.

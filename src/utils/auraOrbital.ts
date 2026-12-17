@@ -198,7 +198,8 @@ export function resolveThreeWordAiAction(
 export function resolvePinnedAnchors(
   config: Pick<LauncherConfig, 'ring1AppIds' | 'workRingAppIds' | 'mediaRingAppIds'> & { auraPins?: string[] | null },
   apps: InstalledApp[],
-  maxCount = 4
+  maxCount = 4,
+  learned?: string[]
 ): AuraPinnedAnchor[] {
   const byId = new Map(apps.map((app) => [app.id, app]));
   const chosen: InstalledApp[] = [];
@@ -206,9 +207,7 @@ export function resolvePinnedAnchors(
 
   const candidateIds = config.auraPins ?? [
     ...config.ring1AppIds,
-    ...config.workRingAppIds,
-    ...config.mediaRingAppIds,
-    ...apps.map((a) => a.id),
+    ...(learned ?? [...config.workRingAppIds, ...config.mediaRingAppIds, ...apps.map(a => a.id)]),
   ];
 
   for (const id of candidateIds) {

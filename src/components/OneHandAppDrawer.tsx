@@ -4,6 +4,7 @@ import type { Handedness, InstalledApp, RingTarget } from '../types/launcher';
 import { extractScrubberLetters, filterAppsByQuery } from '../utils/launcherState';
 import { triggerTactileFeedback } from '../utils/haptics';
 import { AppIconGlyph, SliceSymbol } from './AppIconGlyph';
+import { useKinto } from './useIntelligence';
 import { recentPackages } from './KintoTools';
 import { KINTO_TOOLS, type KintoTool } from '../utils/slicesArchitect';
 import type { LauncherConfig } from '../types/launcher';
@@ -29,12 +30,14 @@ export function OneHandAppDrawer({
   onOpenSettings,
   onClose,
 }: OneHandAppDrawerProps) {
+  const {suggestions} = useKinto();
   const [recent] = useState(() => config.showRecent ? recentPackages() : []);
   const quick = useMemo(() => {
     const pins = config.showFavorites ? config.ring1AppIds.flatMap(id => apps.filter(a => a.id === id)) : [];
     const last = recent.flatMap(pkg => apps.filter(a => a.packageName === pkg && !pins.includes(a)));
-    return [...pins, ...last.slice(0, 4)];
-  }, [apps, recent, config.showFavorites, config.ring1AppIds]);
+    const learned = suggestions.flatMap(s => apps.filter(a => a.id === s.app.id));
+    return [...new Set([...pins, ...learned.slice(0, 3), ...last.slice(0, 4)])];
+  }, [apps, recent, suggestions, config.showFavorites, config.ring1AppIds]);
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [activeLetter, setActiveLetter] = useState<string | null>(null);

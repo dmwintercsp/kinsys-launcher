@@ -14,7 +14,6 @@ import {
   SYSTEM_NAV_OPTIONS,
   type SecondaryActionId,
   clampSubRingCount,
-  getTopAuraRightNowAction,
 } from '../utils/slicesArchitect';
 import { AppIconGlyph, SliceSymbol } from './AppIconGlyph';
 
@@ -50,7 +49,6 @@ export function SliceRowEditor({
   onClose,
   liveAuraSubtitle,
 }: SliceRowEditorProps) {
-  const topAuraItem = getTopAuraRightNowAction();
   const isShizukuSelected = Boolean(spec.shizukuActionId);
 
   const subRingCount = clampSubRingCount(spec.subRingCount, 5);
@@ -315,15 +313,10 @@ export function SliceRowEditor({
         <div className="rounded-xl bg-[#0F172A] text-white border border-[#1E293B] p-3.5 space-y-1.5">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-200">
             <Sparkles size={13} aria-hidden="true" />
-            <span>Dynamic #1 AI-Parsed Right-Now Action</span>
+            <span>AURA brief</span>
           </div>
           <p className="text-xs text-slate-300 leading-relaxed">
-            Automatically surfaces your highest-signal contextual priority directly in Arc&apos;s
-            Inner Ring—currently{' '}
-            <span className="font-semibold text-white">
-              {liveAuraSubtitle ? `✨ ${liveAuraSubtitle}` : `${topAuraItem.emoji} ${topAuraItem.title}`}
-            </span>
-            .
+            Open your brief, ask a question or launch a suggested app without leaving the current screen.
           </p>
         </div>
       )}

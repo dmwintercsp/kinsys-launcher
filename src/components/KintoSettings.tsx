@@ -8,6 +8,9 @@ import { resolvePinnedAnchors } from '../utils/auraOrbital';
 import { AppIconGlyph } from './AppIconGlyph';
 import { SensuAiArtifact } from './SensuAiArtifact';
 import './kintoSettings.css';
+import { IntelligenceSettings } from './IntelligenceBrief';
+import { useKinto } from './useIntelligence';
+import { Sparkles } from 'lucide-react';
 
 const sections = [
   ['home', 'Home screen', 'Clock, cards and local weather', House, '#9fd6ff'],
@@ -16,6 +19,7 @@ const sections = [
   ['arc', 'Arc', 'Fan, swipe handle and actions', Orbit, '#ffb7a3'],
   ['panel', 'Edge Panel', 'Separate shortcut panel', PanelRight, '#b2ceff'],
   ['games', 'Game mode', 'Pause handles in games and other apps', Gamepad2, '#bae6bc'],
+  ['intelligence', 'Kinto Intelligence', 'Learning, suggestions and on-device AI', Sparkles, '#d8c5ff'],
   ['access', 'Permissions', 'Home app, overlays, lock and data', ShieldCheck, '#a4dbe9'],
   ['system', 'Preferences', 'Haptics and reset', SlidersHorizontal, '#c0c8da'],
 ] as const;
@@ -135,6 +139,7 @@ export function SettingsPage({page, config:c, update, apps, navigate, reset, chi
   page: Page; reset:()=>void; children?:ReactNode;
 }) {
   const [confirm, setConfirm] = useState(false);
+  const {suggestions} = useKinto();
   const toggle = (key: keyof LauncherConfig, label: string, detail?:string) =>
     <Toggle label={label} detail={detail} checked={Boolean(c[key])} change={()=>update({[key]: !c[key]})}/>;
   const range = (key:'artifactFluidity'|'artifactStarDensity', label:string, min:number, max:number) =>
@@ -145,6 +150,7 @@ export function SettingsPage({page, config:c, update, apps, navigate, reset, chi
     <div className="ks-side">{values.map(value=><button key={value} type="button" aria-pressed={c[key]===value}
       onClick={()=>update({[key]:value})}>{value}</button>)}</div>;
   return <div className="ks-page sensu-scroll" data-testid={'settings-page-'+page}>
+    {page==='intelligence' && <IntelligenceSettings apps={apps}/>}
     {page==='home' && <>
       <h3>At a glance</h3>
       <div className="ks-group">
@@ -165,6 +171,7 @@ export function SettingsPage({page, config:c, update, apps, navigate, reset, chi
       </div>}
       {children}
       {c.artifactEnabled && <>
+        <div className="ks-group"><button onClick={()=>navigate('intelligence')}>Kinto Intelligence<ChevronRight size={16}/></button></div>
         <h3>Horizontal alignment</h3>
         {side('auraAlignment',['left','center','right'])}
         <h3>Motion and light</h3>
@@ -172,9 +179,9 @@ export function SettingsPage({page, config:c, update, apps, navigate, reset, chi
         <h3>Pinned apps</h3>
         <p>{c.artifactPlacement==='top-ambient' ? 'Switch to Lower Dock or Center to show pins.' : 'Choose up to four apps to sit around AURA.'}</p>
         <div className="ks-group"><Toggle checked={c.auraPins===null} label="Use automatic pins"
-          detail="Use your favorites first, then fill empty slots from the app list."
+          detail="Keep favorites first. Fill open slots as Kinto learns your routine."
           change={()=>update({auraPins:c.auraPins===null ? [] : null})}/></div>
-        {c.auraPins===null ? <div className="ks-row">{resolvePinnedAnchors(c,apps).map(({app})=>
+        {c.auraPins===null ? <div className="ks-row">{resolvePinnedAnchors(c,apps,4,isNativeShell() ? suggestions.map(s=>s.app.id) : undefined).map(({app})=>
           <AppIconGlyph app={app} key={app.id} size={32}/>)}</div> :
           <AppPicker apps={apps} ids={c.auraPins} max={4} change={auraPins=>update({auraPins})}/>}
       </>}
