@@ -297,6 +297,21 @@ export const MEDIA_TRACKS: MediaTrack[] = [
 
 export const DEFAULT_LAUNCHER_CONFIG: LauncherConfig = {
   handedness: 'right',
+  panelSide: 'left',
+  auraPins: null,
+  auraAlignment: 'center',
+  arcEnabled: true,
+  panelEnabled: false,
+  showClock: true,
+  showDate: true,
+  showDeviceLevels: true,
+  showSudoku: true,
+  showMedia: true,
+  showFavorites: true,
+  showRecent: true,
+  showCategories: true,
+  clock12: false,
+
   arcSkin: DEFAULT_ARC_SKIN,
   edgeControlStyle: 'orbit',
   theme: 'opalescent',

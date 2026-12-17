@@ -343,6 +343,13 @@ export function nativeCloseArcOverlay(): void {
  * vertical position and opacity — not a hard-coded placeholder.
  */
 export function nativeSetArcHandleConfig(cfg: {
+  arcEnabled: boolean;
+  panelEnabled: boolean;
+  panelSide: string;
+  hideGames: boolean;
+  hideMedia: boolean;
+  gamePackages: string[];
+  excludedPackages: string[];
   side: string;
   lengthPx: number;
   thicknessPx: number;

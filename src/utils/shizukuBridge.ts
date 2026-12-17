@@ -191,7 +191,7 @@ export function buildStandardOuterSlice(id: StandardOuterActionId): PieSlice {
     case 'outer-settings':
       return {
         id: 'outer-settings',
-        label: 'Launcher Studio',
+        label: 'Kinto Settings',
         action: { type: 'open-settings' },
         iconType: 'settings',
       };

@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight,
+  Clipboard, Users, ArrowLeftRight,
   BatteryCharging,
   Bell,
   Bluetooth,
@@ -173,6 +173,10 @@ interface SliceSymbolProps {
 export function SliceSymbol({ iconType, size, color, isTorchOn = false }: SliceSymbolProps) {
   const strokeWidth = 2;
   switch (iconType) {
+    case 'people': return <Users size={size} color={color} aria-hidden="true" />;
+    case 'clipboard': return <Clipboard size={size} color={color} aria-hidden="true" />;
+    case 'compass': return <Compass size={size} color={color} aria-hidden="true" />;
+    case 'weather': return <CloudSun size={size} color={color} aria-hidden="true" />;
     case 'all-apps':
       return <LayoutGrid size={size} color={color} strokeWidth={strokeWidth} aria-hidden="true" />;
     case 'sub-work':

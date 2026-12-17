@@ -196,7 +196,7 @@ export function resolveThreeWordAiAction(
  * filling any remaining slot up to 4 without duplicates.
  */
 export function resolvePinnedAnchors(
-  config: Pick<LauncherConfig, 'ring1AppIds' | 'workRingAppIds' | 'mediaRingAppIds'>,
+  config: Pick<LauncherConfig, 'ring1AppIds' | 'workRingAppIds' | 'mediaRingAppIds'> & { auraPins?: string[] | null },
   apps: InstalledApp[],
   maxCount = 4
 ): AuraPinnedAnchor[] {
@@ -204,7 +204,7 @@ export function resolvePinnedAnchors(
   const chosen: InstalledApp[] = [];
   const used = new Set<string>();
 
-  const candidateIds = [
+  const candidateIds = config.auraPins ?? [
     ...config.ring1AppIds,
     ...config.workRingAppIds,
     ...config.mediaRingAppIds,

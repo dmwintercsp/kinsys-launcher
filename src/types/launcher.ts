@@ -109,7 +109,8 @@ export type SliceIconType =
   | 'sys-back'
   | 'sys-home'
   | 'close-panel'
-  | 'aura-smart';
+  | 'aura-smart'
+  | 'clipboard' | 'people' | 'compass' | 'weather';
 
 export type PieAction =
   | { type: 'launch-app'; appId: string; label: string }
@@ -158,6 +159,21 @@ export interface WallpaperOption {
 }
 
 export interface LauncherConfig {
+  panelSide: 'left' | 'right';
+  auraPins: string[] | null;
+  auraAlignment: 'left' | 'center' | 'right';
+  arcEnabled: boolean;
+  panelEnabled: boolean;
+  showClock: boolean;
+  showDate: boolean;
+  showDeviceLevels: boolean;
+  showSudoku: boolean;
+  showMedia: boolean;
+  showFavorites: boolean;
+  showRecent: boolean;
+  showCategories: boolean;
+  clock12: boolean;
+
   handedness: Handedness;
   arcSkin: ArcSkinId;
   edgeControlStyle: EdgeControlStyle;

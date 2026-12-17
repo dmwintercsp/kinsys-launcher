@@ -94,7 +94,7 @@ import {
 import { AndroidPhoneStage } from './components/AndroidPhoneStage';
 import { AppearancePanel } from './components/AppearancePanel';
 import { KotlinSourcePanel } from './components/KotlinSourcePanel';
-import { rememberLaunch } from './components/EdgePanel';
+import { rememberLaunch } from './components/KintoTools';
 import { MobileSettingsSheet } from './components/MobileSettingsSheet';
 import OnboardingSheet, { isOnboardingComplete } from './components/OnboardingSheet';
 import { RingEditorPanel } from './components/RingEditorPanel';
@@ -305,9 +305,8 @@ export default function App() {
     if (isNativeShell() && !ARC_MODE) nativeStartArcOverlay();
   }, []);
 
-  // The overlay is a separate document at the same origin. Follow Home edits.
+  // Home and the overlay drawer can both pin apps. Follow same-origin changes.
   useEffect(() => {
-    if (!ARC_MODE) return;
     const sync = (event: StorageEvent) => {
       if (event.key === STORAGE_KEY) setConfig(loadInitialConfig());
     };
@@ -345,7 +344,7 @@ export default function App() {
       const home = event.type === 'kinsys-home';
       if (!home && event.defaultPrevented) return;
       if (home || shizukuSetupOpen) setShizukuSetupOpen(false);
-      if (home || (!shizukuSetupOpen && mobileSheetOpen)) setMobileSheetOpen(false);
+      if (home) setMobileSheetOpen(false);
       if (home || (!shizukuSetupOpen && !mobileSheetOpen)) {
         setPracticeMode(false);
         setDrawerOpen(false);
@@ -461,7 +460,16 @@ export default function App() {
   // user's real handle settings (Edge & Feel) and theme accent.
   useEffect(() => {
     if (!isNativeShell() || ARC_MODE) return;
+    const packages = installedApps.filter(app => app.id !== 'sudoku');
     nativeSetArcHandleConfig({
+      arcEnabled: config.arcEnabled,
+      panelEnabled: config.panelEnabled,
+      panelSide: config.panelSide,
+      hideGames: config.hideEdgeInGames,
+      hideMedia: config.hideEdgeInFullscreenMedia,
+      gamePackages: packages.filter(a => a.category === 'Games').map(a => a.packageName),
+      excludedPackages: packages.filter(a => config.excludedAppIds.includes(a.id) ||
+        (config.hideEdgeInFullscreenMedia && (a.iconName === 'camera' || a.iconName === 'play' || a.id === 'video'))).map(a => a.packageName),
       side: config.handedness,
       lengthPx: config.handleLengthPx,
       thicknessPx: config.handleThicknessPx,
@@ -470,6 +478,8 @@ export default function App() {
       accent: activeThemePalette.primary,
     });
   }, [
+    installedApps, config.arcEnabled, config.panelEnabled, config.panelSide,
+    config.hideEdgeInGames, config.hideEdgeInFullscreenMedia, config.excludedAppIds,
     config.handedness,
     config.handleLengthPx,
     config.handleThicknessPx,
@@ -547,7 +557,11 @@ export default function App() {
   };
 
   const handlePinApp = (appId: string, target: RingTarget) => {
-    setConfig((prev) => pinAppToRing(prev, appId, target));
+    if (ARC_MODE) {
+      const next = pinAppToRing(loadInitialConfig(), appId, target);
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, arcDesignVersion: 2 }));
+      setConfig(next);
+    } else setConfig(prev => pinAppToRing(prev, appId, target));
   };
 
   const handleToggleAppInRing = (appId: string, target: RingTarget) => {

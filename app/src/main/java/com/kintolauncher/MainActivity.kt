@@ -224,8 +224,17 @@ class MainActivity : Activity() {
             } else {
                 android.graphics.Rect(w - stripW, top, w, top + rectH)
             }
-            val exclusions = mutableListOf(rect)
-            if (side == "both") exclusions.add(android.graphics.Rect(0, top, stripW, top + rectH))
+            val exclusions = mutableListOf<android.graphics.Rect>()
+            if (prefs.getBoolean("arcEnabled", true)) {
+                exclusions.add(rect)
+                if (side == "both") exclusions.add(android.graphics.Rect(0, top, stripW, top + rectH))
+            }
+            if (prefs.getBoolean("panelEnabled", false)) {
+                val y = KintoArcOverlayService.panelY(verticalPct) * h / 100
+                val half = (32 * density).toInt()
+                val left = if (prefs.getString("panelSide", "left") == "left") 0 else w - stripW
+                exclusions.add(android.graphics.Rect(left, y - half, left + stripW, y + half))
+            }
             web.systemGestureExclusionRects = exclusions
         } catch (t: Throwable) {
             // Best-effort — the launcher still works without it.

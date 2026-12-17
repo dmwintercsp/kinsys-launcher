@@ -374,7 +374,7 @@ export function SimulatedAppView({
                 onClick={onOpenSettingsStudio}
                 className="w-full py-3 rounded-xl bg-[#D94826] text-white text-sm font-medium hover:bg-[#C23E20] transition-colors"
               >
-                Open Launcher Studio
+                Open Kinto Settings
               </button>
             )}
           </div>

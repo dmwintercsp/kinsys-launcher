@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePinnedAnchors } from './auraOrbital';
+import { KINTO_TOOLS } from './slicesArchitect';
 import { DEFAULT_LAUNCHER_CONFIG, INSTALLED_APPS } from '../data/apps';
 import {
   buildOuterQuickSlices,
@@ -156,3 +158,29 @@ test('evaluateEdgeHandleAvailability stays active over apps & settings, but paus
   assert.match(excludedNotes.suppressedReason ?? '', /Notes/);
 });
 
+
+test('the legacy Arc tap preference never opts users into the standalone panel', () => {
+  const migrated = sanitizeStoredConfig({ edgePanel: true, edgePanelEnabled: true });
+  assert.equal(migrated.panelEnabled, false);
+  assert.equal(migrated.arcEnabled, true);
+  const panelOnly = sanitizeStoredConfig({ arcEnabled: false, panelEnabled: true, excludedAppIds: ['game'] });
+  assert.equal(panelOnly.arcEnabled, false);
+  assert.equal(panelOnly.panelEnabled, true);
+  assert.deepEqual(panelOnly.excludedAppIds, ['game']);
+});
+
+test('explicit AURA pins persist independently of Arc, including an empty set', () => {
+  const config = sanitizeStoredConfig({ auraPins: ['notes', 'notes'], ring1AppIds: ['music'] });
+  assert.deepEqual(resolvePinnedAnchors(config, INSTALLED_APPS).map(a => a.app.id), ['notes']);
+  assert.deepEqual(resolvePinnedAnchors({ ...config, auraPins: [] }, INSTALLED_APPS), []);
+  assert.equal(resolvePinnedAnchors({ ...config, auraPins: null }, INSTALLED_APPS)[0].app.id, 'music');
+});
+
+test('every drawer tool can be assigned to an Arc slice with the panel disabled', () => {
+  for (const nav of KINTO_TOOLS) {
+    const config = sanitizeStoredConfig({ ...DEFAULT_LAUNCHER_CONFIG,
+      innerSlices: DEFAULT_LAUNCHER_CONFIG.innerSlices.map((slice, i) => i ? slice : { ...slice, systemAction: nav }) });
+    const [first] = buildPrimaryPieSlices(config, INSTALLED_APPS, []);
+    assert.deepEqual(first.action, { type: 'system-nav', nav });
+  }
+});

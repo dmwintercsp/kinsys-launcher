@@ -509,7 +509,7 @@ export function AuraHomeCluster({
       ? 'absolute inset-x-0 bottom-[70px] z-[22] flex flex-col items-center justify-end pointer-events-none'
       : config.artifactPlacement === 'top-ambient'
         ? 'absolute inset-x-0 top-[54px] z-[22] flex flex-col items-center justify-start pointer-events-none'
-        : 'absolute inset-x-0 bottom-[164px] z-[22] flex flex-col items-center justify-end pointer-events-none';
+        : 'absolute inset-x-0 top-1/2 -translate-y-1/2 z-[22] flex flex-col items-center pointer-events-none';
 
   // Clamp the floating 3-word AI action pill horizontally so it never clips off the phone edge
   const pillX = isNativeShell() ? 0 : Math.max(-82, Math.min(82, dragOffset.x));
@@ -535,7 +535,10 @@ export function AuraHomeCluster({
         aria-hidden="true"
       />
 
-      <div className={anchorContainerClass}>
+      <div className={anchorContainerClass}
+        style={{ alignItems: config.auraAlignment === 'left' ? 'flex-start' :
+          config.auraAlignment === 'right' ? 'flex-end' : 'center',
+          paddingInline: 'max(0px, min(120px, (100% - 112px) / 2))' }}>
         {/* Local Coordinate Anchor Centered Exactly on the AURA Orb */}
         <div
           data-testid="aura-home-cluster"
@@ -579,7 +582,7 @@ export function AuraHomeCluster({
           )}
 
           {/* 4 Pinned Anchor Slots (Inner Ring Apps) in an Ergonomic Arc Above AURA
-              Idle: 20% subtle opacity · Press & Hold: 100% focus */}
+              Idle: 80% opacity · Press & Hold: 100% focus */}
           {!isTopPlacement &&
             pinnedAnchors.map((anchor) => {
               const isSnapped = snappedTarget?.id === `anchor-${anchor.app.id}`;
@@ -604,7 +607,7 @@ export function AuraHomeCluster({
                       ? 'opacity-0 scale-75 pointer-events-none'
                       : isBloomed
                         ? 'opacity-100 pointer-events-none z-[23]'
-                        : 'opacity-20 hover:opacity-75 pointer-events-auto z-[20]'
+                        : 'opacity-80 hover:opacity-100 pointer-events-auto z-[20]'
                   }`}
                   style={{
                     transform: `translate(calc(-50% + ${anchor.x}px), calc(-50% + ${anchor.y}px)) scale(${
@@ -770,6 +773,9 @@ export function AuraHomeCluster({
               role="dialog"
               aria-label="Kinto Aura Right Now Brief"
               data-testid="aura-brief-popover"
+              style={{ maxHeight: isTopPlacement ? 'calc(100dvh - 210px)' :
+                config.artifactPlacement === 'center' ? 'calc(50dvh - 100px)' : 'calc(100dvh - 225px)',
+                overflowY: 'auto' }}
               onClick={(e) => e.stopPropagation()}
               className={`absolute left-1/2 -translate-x-1/2 z-[30] w-[312px] max-w-[calc(100vw-32px)] pointer-events-auto rounded-2xl bg-[#0B101C]/88 backdrop-blur-xl border border-white/18 shadow-[0_24px_56px_rgba(0,0,0,0.68)] p-3.5 text-left ${
                 isTopPlacement ? 'top-[calc(100%+12px)]' : 'bottom-[calc(100%+14px)]'
@@ -1045,7 +1051,6 @@ export function AuraHomeCluster({
               ref={artifactRef}
               morphology="caustic-veil"
               palette={config.artifactPalette}
-              themeAuraPalette={auraPalette}
               cognitiveState={cognitiveState}
               fluidity={config.artifactFluidity}
               starDensity={config.artifactStarDensity}

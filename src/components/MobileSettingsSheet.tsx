@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { isNativeShell, nativeGetGrantStatus, nativeOpenGrant } from '../utils/nativeBridge';
+import { isNativeShell } from '../utils/nativeBridge';
+import { ArcPreferences, SettingsIndex, SettingsPage, titleFor, type Page } from './KintoSettings';
 
 import {
   ArrowDown,
   ArrowUp,
   Check,
   ChevronDown,
-  Gamepad2,
+  ArrowLeft,
   Pencil,
   Play,
   Plus,
-  RotateCcw,
   Trash2,
   X,
   Zap,
@@ -101,42 +101,6 @@ const MOBILE_MOTION_OPTIONS: { id: PieMotionStyle; label: string }[] = [
   { id: 'sweep', label: 'Sweep' },
 ];
 
-function ArcOverlayPermission() {
-  const [grants, setGrants] = useState(nativeGetGrantStatus);
-  useEffect(() => {
-    const refresh = () => setGrants(nativeGetGrantStatus());
-    refresh();
-    window.addEventListener('kinsys-resume', refresh);
-    window.addEventListener('focus', refresh);
-    return () => {
-      window.removeEventListener('kinsys-resume', refresh);
-      window.removeEventListener('focus', refresh);
-    };
-  }, []);
-  return (
-    <>
-    <p className="px-3 py-2 text-xs text-slate-300">Swipe the Arc handle for the fan. Tap it for shortcuts.</p>
-    <button type="button" onClick={() => nativeOpenGrant('overlay')}
-      className="flex w-full items-center justify-between p-3 text-left text-xs font-medium text-slate-200">
-      Arc over other apps
-      <span className="text-[#9EC5FE]">{grants?.overlay ? 'Allowed · Manage' : 'Allow'}</span>
-    </button>
-    <button type="button" onClick={() => nativeOpenGrant('arc-lock')}
-      className="flex w-full items-center justify-between p-3 text-left text-xs font-medium text-slate-200">
-      Lock phone
-      <span className="text-[#9EC5FE]">{grants?.arcLock ? 'Enabled · Manage' : 'Enable'}</span>
-    </button>
-    <p className="px-3 pb-3 text-xs leading-relaxed text-slate-300">
-      Accessibility → Installed apps → Arc Lock. Only locks when you choose Lock. It does not read your screen or perform gestures.
-    </p>
-    {grants?.deviceAdmin && <button type="button" onClick={() => nativeOpenGrant('security')}
-      className="px-3 pb-3 text-left text-xs leading-relaxed text-[#9EC5FE]">
-      Previous lock permission still active. Open Security and turn off this launcher under Device admin apps.
-    </button>}
-    </>
-  );
-}
-
 const ALL_SHAPES: { id: HandleShape; label: string }[] = [
   { id: 'prism', label: 'Prism' },
   { id: 'vernier', label: 'Vernier' },
@@ -152,7 +116,6 @@ const PLACEMENT_OPTIONS: { id: ArtifactPlacement; label: string }[] = [
   { id: 'docked', label: 'Lower Dock' },
   { id: 'top-ambient', label: 'Top Horizon' },
   { id: 'center', label: 'Center' },
-  { id: 'edge-only', label: 'Arc Only' },
 ];
 
 const SLIDER_MODE_OPTIONS: { id: CurvedSliderMode; label: string }[] = [
@@ -160,17 +123,6 @@ const SLIDER_MODE_OPTIONS: { id: CurvedSliderMode; label: string }[] = [
   { id: 'brightness', label: 'Bright' },
   { id: 'volume', label: 'Volume' },
   { id: 'off', label: 'Off' },
-];
-
-const QUICK_EXCLUSION_APP_IDS = [
-  'game',
-  'video',
-  'camera',
-  'chrome',
-  'music',
-  'notes',
-  'messages',
-  'maps',
 ];
 
 function DarkSwitch({
@@ -225,7 +177,23 @@ export function MobileSettingsSheet({
   );
   const [mobileThemeCategory, setMobileThemeCategory] = useState<ThemeCategory | 'all'>('all');
   const [sizingExpanded, setSizingExpanded] = useState(false);
-  const [exclusionsExpanded, setExclusionsExpanded] = useState(false);
+  const [page, setPage] = useState<Page>('index');
+  const navigate = (next: Page) => {
+    if (next === 'arc') setSheetTab('look');
+    setPage(next);
+  };
+  useEffect(() => {
+    if (!open) { setPage('index'); return; }
+    const back = (event: Event) => {
+      if (event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (page === 'index') onClose();
+      else setPage('index');
+    };
+    window.addEventListener('kinsys-back', back, true);
+    return () => window.removeEventListener('kinsys-back', back, true);
+  }, [open, page, onClose]);
   const [selectedSliceId, setSelectedSliceId] = useState<string | null>(
     () => config.innerSlices[0]?.id ?? null
   );
@@ -259,33 +227,220 @@ export function MobileSettingsSheet({
     ? selectedSliceId
     : config.innerSlices[0]?.id ?? null;
 
-  const toggleExcludedApp = (appId: string) => {
-    const exists = config.excludedAppIds.includes(appId);
-    onUpdateConfig({
-      excludedAppIds: exists
-        ? config.excludedAppIds.filter((id) => id !== appId)
-        : [...config.excludedAppIds, appId],
-    });
-  };
-
-  const gameApp = apps.find((a) => a.category === 'Games');
-
   return (
-    <div
-      className="absolute inset-0 z-40 flex items-end bg-black/55 backdrop-blur-xs"
-      role="dialog"
-      aria-label="Kinto Launcher Customization"
-      data-testid="mobile-settings-sheet"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="w-full max-h-[85dvh] flex flex-col rounded-t-3xl bg-[#0E141F] text-white border-t border-white/12 overflow-hidden">
-        {/* Grabber */}
-        <div className="pt-2.5 pb-1.5 flex justify-center">
-          <span className="w-9 h-1 rounded-full bg-white/20" aria-hidden="true" />
-        </div>
+    <div className="ks-shell" role="dialog" aria-label="Kinto Settings" data-testid="mobile-settings-sheet">
+      <div className="ks-head">
+        {page !== 'index' && <button type="button" aria-label="Back to Kinto Settings" onClick={()=>navigate('index')}><ArrowLeft size={20}/></button>}
+        <h2>{titleFor(page)}</h2>
+        <button type="button" aria-label="Close settings" onClick={onClose}><X size={19}/></button>
+      </div>
+      {page === 'index' ? <SettingsIndex config={config} navigate={navigate}/> :
+        page !== 'arc' ? <SettingsPage key={page} page={page} config={config} apps={apps} update={onUpdateConfig}
+          navigate={navigate} reset={onResetDefaults}>
+          {page==='home' && <>
+              {/* Group: Weather (KinSys 1.4.0 — real local weather, made
+                  visible; the user owns its look from here) */}
+              <section className="space-y-2" data-testid="mobile-weather-section">
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                    Weather
+                  </span>
+                  <button
+                    type="button"
+                    aria-pressed={config.weatherEnabled}
+                    onClick={() => onUpdateConfig({ weatherEnabled: !config.weatherEnabled })}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                      config.weatherEnabled
+                        ? 'bg-white text-[#111827]'
+                        : 'bg-white/[0.07] text-slate-300'
+                    }`}
+                  >
+                    {config.weatherEnabled ? 'On' : 'Off'}
+                  </button>
+                </div>
+                {config.weatherEnabled && (
+                  <div className="rounded-2xl bg-white/[0.04] border border-white/8 p-3 space-y-3">
+                    <div className="space-y-2">
+                      <div className="text-xs font-medium text-slate-200">Look</div>
+                      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/[0.05]">
+                        {(
+                          [
+                            { id: 'contained', label: 'Around the clock' },
+                            { id: 'ambient', label: 'Full screen' },
+                          ] as const
+                        ).map((opt) => {
+                          const active = config.weatherStyle === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => onUpdateConfig({ weatherStyle: opt.id })}
+                              className={`min-h-[34px] text-[11px] font-semibold rounded-lg transition-colors ${
+                                active ? 'bg-white text-[#111827]' : 'text-slate-300'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-200">Intensity</span>
+                        <span className="text-[11px] text-slate-400 tabular-nums">
+                          {Math.round(config.weatherIntensity * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={10}
+                        max={100}
+                        value={Math.round(config.weatherIntensity * 100)}
+                        onChange={(e) =>
+                          onUpdateConfig({ weatherIntensity: Number(e.target.value) / 100 })
+                        }
+                        className="w-full sensu-range"
+                        aria-label="Weather intensity"
+                      />
+                    </div>
+                    <p className="text-[10.5px] text-slate-400 leading-snug">
+                      Live conditions for where you are — rain, snow, sun and
+                      storms rendered over your wallpaper.
+                    </p>
+                  </div>
+                )}
+              </section>
 
+            {!isNativeShell() && <>
+            {/* Group 4: Wallpaper */}
+            <section className="space-y-2">
+              <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                Wallpaper
+              </div>
+              <div className="rounded-2xl bg-white/[0.045] border border-white/[0.08] p-3 grid grid-cols-4 gap-2">
+                {WALLPAPERS.map((wp) => (
+                  <button
+                    key={wp.id}
+                    type="button"
+                    onClick={() => onUpdateConfig({ wallpaperId: wp.id })}
+                    className={`aspect-[9/14] rounded-xl overflow-hidden border-2 transition-colors ${
+                      config.wallpaperId === wp.id ? 'border-[#9EC5FE]' : 'border-transparent'
+                    }`}
+                  >
+                    <img
+                      src={wp.imageUrl}
+                      alt={wp.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+              </section>
+            </>}
+          </>}
+          {page==='aura' && <>
+            {/* Group 3: Kinto Aura */}
+            <section className="space-y-2">
+              <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                AURA
+              </div>
+              <div className="rounded-2xl bg-white/[0.045] border border-white/[0.08] divide-y divide-white/[0.07]">
+                <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-white">Show AURA</div>
+                    <div className="text-[11px] text-slate-400">
+                      Tap for your brief. Hold and drag to a shortcut.
+                    </div>
+                  </div>
+                  <DarkSwitch
+                    checked={config.artifactEnabled}
+                    label="Toggle home screen Aura orb"
+                    onToggle={() => onUpdateConfig({ artifactEnabled: !config.artifactEnabled })}
+                  />
+                </div>
+
+                {config.artifactEnabled && (
+                  <>
+                    <div className="px-3.5 py-3 space-y-2">
+                      <div className="text-[11px] font-medium text-slate-400">Home Placement</div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {PLACEMENT_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              onUpdateConfig({ artifactPlacement: opt.id, artifactEnabled: true })
+                            }
+                            className={`min-h-[38px] px-2.5 text-xs font-semibold rounded-xl transition-colors ${
+                              config.artifactPlacement === opt.id
+                                ? 'bg-[#9EC5FE] text-[#0B1D36]'
+                                : 'bg-white/[0.06] text-slate-200'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="px-3.5 py-3 space-y-2">
+                      <div className="text-[11px] font-medium text-slate-400">Optical Spectrum</div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          ...VIDEO_CHROMATIC_PHASES.filter((p) => p.id === 'opal-pearl'),
+                          ...VIDEO_CHROMATIC_PHASES.filter((p) => p.id !== 'opal-pearl'),
+                        ].map((phase) => (
+                          <button
+                            key={phase.id}
+                            type="button"
+                            onClick={() =>
+                              onUpdateConfig({ artifactPalette: phase.id as ArtifactPaletteMode })
+                            }
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                              config.artifactPalette === phase.id
+                                ? 'bg-white text-[#111827]'
+                                : 'bg-white/[0.06] text-slate-200'
+                            }`}
+                          >
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{
+                                background:
+                                  phase.id === 'opal-pearl'
+                                    ? 'linear-gradient(135deg, #FFFFFF, #A8EBFF, #F3D5E8)'
+                                    : phase.swatchHex[0],
+                              }}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {phase.id === 'opal-pearl' ? 'Opal Pearl' : phase.name.split(' ')[0]}
+                            </span>
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => onUpdateConfig({ artifactPalette: 'video-cycle' })}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                            config.artifactPalette === 'video-cycle'
+                              ? 'bg-white text-[#111827]'
+                              : 'bg-white/[0.06] text-slate-200'
+                          }`}
+                        >
+                          Aurora Cycle
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
+
+          </>}
+        </SettingsPage> :
+      <div className="w-full max-w-[720px] mx-auto flex-1 min-h-0 flex flex-col overflow-hidden">
         {/* Compact Segmented Header */}
         <div className="flex items-center gap-2 px-4 pb-3 border-b border-white/[0.08]">
           <div
@@ -317,14 +472,6 @@ export function MobileSettingsSheet({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close customization sheet"
-            className="w-10 h-10 rounded-full flex items-center justify-center text-slate-300 hover:bg-white/10 shrink-0"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
         </div>
 
         {/* TAB 1: LOOK */}
@@ -353,6 +500,7 @@ export function MobileSettingsSheet({
 
             {/* Scrollable Look Controls */}
             <div className="flex-1 overflow-y-auto sensu-scroll px-4 py-4 space-y-5">
+              <ArcPreferences config={config} update={onUpdateConfig} navigate={navigate}/>
               {/* Group 1: Arc Architecture (2 Spatial Geometries) & Opening Motion */}
               <section className="space-y-2" data-testid="mobile-arc-architecture-section">
                 <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
@@ -449,81 +597,6 @@ export function MobileSettingsSheet({
                     Up to 150% — Sensu&apos;s reach, and past it.
                   </p>
                 </div>
-              </section>
-
-              {/* Group: Weather (KinSys 1.4.0 — real local weather, made
-                  visible; the user owns its look from here) */}
-              <section className="space-y-2" data-testid="mobile-weather-section">
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
-                    Weather
-                  </span>
-                  <button
-                    type="button"
-                    aria-pressed={config.weatherEnabled}
-                    onClick={() => onUpdateConfig({ weatherEnabled: !config.weatherEnabled })}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                      config.weatherEnabled
-                        ? 'bg-white text-[#111827]'
-                        : 'bg-white/[0.07] text-slate-300'
-                    }`}
-                  >
-                    {config.weatherEnabled ? 'On' : 'Off'}
-                  </button>
-                </div>
-                {config.weatherEnabled && (
-                  <div className="rounded-2xl bg-white/[0.04] border border-white/8 p-3 space-y-3">
-                    <div className="space-y-2">
-                      <div className="text-xs font-medium text-slate-200">Look</div>
-                      <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/[0.05]">
-                        {(
-                          [
-                            { id: 'contained', label: 'Around the clock' },
-                            { id: 'ambient', label: 'Full screen' },
-                          ] as const
-                        ).map((opt) => {
-                          const active = config.weatherStyle === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              aria-pressed={active}
-                              onClick={() => onUpdateConfig({ weatherStyle: opt.id })}
-                              className={`min-h-[34px] text-[11px] font-semibold rounded-lg transition-colors ${
-                                active ? 'bg-white text-[#111827]' : 'text-slate-300'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-200">Intensity</span>
-                        <span className="text-[11px] text-slate-400 tabular-nums">
-                          {Math.round(config.weatherIntensity * 100)}%
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min={10}
-                        max={100}
-                        value={Math.round(config.weatherIntensity * 100)}
-                        onChange={(e) =>
-                          onUpdateConfig({ weatherIntensity: Number(e.target.value) / 100 })
-                        }
-                        className="w-full sensu-range"
-                        aria-label="Weather intensity"
-                      />
-                    </div>
-                    <p className="text-[10.5px] text-slate-400 leading-snug">
-                      Live conditions for where you are — rain, snow, sun and
-                      storms rendered over your wallpaper.
-                    </p>
-                  </div>
-                )}
               </section>
 
               {/* Group 2: Arc Skin (Core 6 + Games 7 + Apps 2) */}
@@ -696,127 +769,6 @@ export function MobileSettingsSheet({
                 </div>
               </section>
 
-            {/* Group 3: Kinto Aura */}
-            <section className="space-y-2">
-              <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
-                Kinto Aura
-              </div>
-              <div className="rounded-2xl bg-white/[0.045] border border-white/[0.08] divide-y divide-white/[0.07]">
-                <div className="flex items-center justify-between gap-3 px-3.5 py-3">
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold text-white">Opalescent Orb</div>
-                    <div className="text-[11px] text-slate-400">
-                      Tap for brief · Hold to bloom anchors
-                    </div>
-                  </div>
-                  <DarkSwitch
-                    checked={config.artifactEnabled}
-                    label="Toggle home screen Aura orb"
-                    onToggle={() => onUpdateConfig({ artifactEnabled: !config.artifactEnabled })}
-                  />
-                </div>
-
-                {config.artifactEnabled && (
-                  <>
-                    <div className="px-3.5 py-3 space-y-2">
-                      <div className="text-[11px] font-medium text-slate-400">Home Placement</div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {PLACEMENT_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() =>
-                              onUpdateConfig({ artifactPlacement: opt.id, artifactEnabled: true })
-                            }
-                            className={`min-h-[38px] px-2.5 text-xs font-semibold rounded-xl transition-colors ${
-                              config.artifactPlacement === opt.id
-                                ? 'bg-[#9EC5FE] text-[#0B1D36]'
-                                : 'bg-white/[0.06] text-slate-200'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="px-3.5 py-3 space-y-2">
-                      <div className="text-[11px] font-medium text-slate-400">Optical Spectrum</div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          ...VIDEO_CHROMATIC_PHASES.filter((p) => p.id === 'opal-pearl'),
-                          ...VIDEO_CHROMATIC_PHASES.filter((p) => p.id !== 'opal-pearl'),
-                        ].map((phase) => (
-                          <button
-                            key={phase.id}
-                            type="button"
-                            onClick={() =>
-                              onUpdateConfig({ artifactPalette: phase.id as ArtifactPaletteMode })
-                            }
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
-                              config.artifactPalette === phase.id
-                                ? 'bg-white text-[#111827]'
-                                : 'bg-white/[0.06] text-slate-200'
-                            }`}
-                          >
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{
-                                background:
-                                  phase.id === 'opal-pearl'
-                                    ? 'linear-gradient(135deg, #FFFFFF, #A8EBFF, #F3D5E8)'
-                                    : phase.swatchHex[0],
-                              }}
-                              aria-hidden="true"
-                            />
-                            <span>
-                              {phase.id === 'opal-pearl' ? 'Opal Pearl' : phase.name.split(' ')[0]}
-                            </span>
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() => onUpdateConfig({ artifactPalette: 'video-cycle' })}
-                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
-                            config.artifactPalette === 'video-cycle'
-                              ? 'bg-white text-[#111827]'
-                              : 'bg-white/[0.06] text-slate-200'
-                          }`}
-                        >
-                          Aurora Cycle
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            </section>
-
-            {/* Group 4: Wallpaper */}
-            <section className="space-y-2">
-              <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
-                Wallpaper
-              </div>
-              <div className="rounded-2xl bg-white/[0.045] border border-white/[0.08] p-3 grid grid-cols-4 gap-2">
-                {WALLPAPERS.map((wp) => (
-                  <button
-                    key={wp.id}
-                    type="button"
-                    onClick={() => onUpdateConfig({ wallpaperId: wp.id })}
-                    className={`aspect-[9/14] rounded-xl overflow-hidden border-2 transition-colors ${
-                      config.wallpaperId === wp.id ? 'border-[#9EC5FE]' : 'border-transparent'
-                    }`}
-                  >
-                    <img
-                      src={wp.imageUrl}
-                      alt={wp.name}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
-                    />
-                  </button>
-                ))}
-              </div>
-              </section>
             </div>
           </div>
         )}
@@ -827,10 +779,10 @@ export function MobileSettingsSheet({
             {/* Group 1: Edge Trigger */}
             <section className="space-y-2">
               <div className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
-                Edge Trigger
+                Edge trigger
               </div>
               <div className="rounded-2xl bg-white/[0.045] border border-white/[0.08] divide-y divide-white/[0.07]">
-                {isNativeShell() && <ArcOverlayPermission />}
+
                 <div className="p-3 space-y-2">
                   <div className="text-xs font-medium text-slate-200">Swipe Side</div>
                   <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.05]">
@@ -1109,100 +1061,6 @@ export function MobileSettingsSheet({
                   />
                 </div>
 
-                <div className="flex items-center justify-between gap-3 px-3.5 py-3">
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-slate-100">Auto-Hide in Games</div>
-                    <div className="text-[11px] text-slate-400">
-                      Prevents accidental edge swipes while gaming
-                    </div>
-                  </div>
-                  <DarkSwitch
-                    checked={config.hideEdgeInGames}
-                    label="Toggle auto-hide in Games"
-                    onToggle={() => onUpdateConfig({ hideEdgeInGames: !config.hideEdgeInGames })}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-3 px-3.5 py-3">
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-slate-100">
-                      Auto-Hide in Video &amp; Camera
-                    </div>
-                    <div className="text-[11px] text-slate-400">
-                      Pause during fullscreen capture or playback
-                    </div>
-                  </div>
-                  <DarkSwitch
-                    checked={config.hideEdgeInFullscreenMedia}
-                    label="Toggle auto-hide in fullscreen media"
-                    onToggle={() =>
-                      onUpdateConfig({
-                        hideEdgeInFullscreenMedia: !config.hideEdgeInFullscreenMedia,
-                      })
-                    }
-                  />
-                </div>
-
-                {/* Collapsible Per-App Exclusions */}
-                <div>
-                  <div className="flex items-center justify-between gap-2 px-3.5 py-3">
-                    <button
-                      type="button"
-                      aria-expanded={exclusionsExpanded}
-                      onClick={() => setExclusionsExpanded((v) => !v)}
-                      className="flex-1 flex items-center gap-2 text-left min-w-0"
-                    >
-                      <span className="text-xs font-medium text-slate-100">
-                        Paused Apps · {config.excludedAppIds.length}
-                      </span>
-                      <ChevronDown
-                        size={14}
-                        className={`text-slate-400 transition-transform ${
-                          exclusionsExpanded ? 'rotate-180' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                    {gameApp && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onLaunchApp(gameApp);
-                        }}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#9EC5FE] shrink-0"
-                      >
-                        <Gamepad2 size={12} aria-hidden="true" />
-                        <span>Test Game</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {exclusionsExpanded && (
-                    <div className="px-3.5 pb-3 flex flex-wrap gap-1.5">
-                      {apps
-                        .filter((a) => QUICK_EXCLUSION_APP_IDS.includes(a.id))
-                        .map((app) => {
-                          const excluded = config.excludedAppIds.includes(app.id);
-                          return (
-                            <button
-                              key={app.id}
-                              type="button"
-                              aria-pressed={excluded}
-                              onClick={() => toggleExcludedApp(app.id)}
-                              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition-colors ${
-                                excluded
-                                  ? 'bg-rose-500/20 text-rose-200 border-rose-400/50'
-                                  : 'bg-white/[0.05] text-slate-300 border-white/10'
-                              }`}
-                            >
-                              {excluded ? `Paused · ${app.label}` : app.label}
-                            </button>
-                          );
-                        })}
-                    </div>
-                  )}
-                </div>
               </div>
             </section>
           </div>
@@ -1497,15 +1355,6 @@ export function MobileSettingsSheet({
         <div className="px-4 py-3 border-t border-white/[0.08] flex items-center gap-2">
           <button
             type="button"
-            onClick={onResetDefaults}
-            aria-label="Reset defaults"
-            className="inline-flex items-center justify-center gap-1.5 px-3 h-11 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] text-xs font-semibold text-slate-200 shrink-0"
-          >
-            <RotateCcw size={14} aria-hidden="true" />
-            <span>Reset</span>
-          </button>
-          <button
-            type="button"
             onClick={() => {
               onClose();
               onStartPractice();
@@ -1523,7 +1372,7 @@ export function MobileSettingsSheet({
             Done
           </button>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

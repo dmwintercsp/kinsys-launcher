@@ -20,7 +20,10 @@ export type InnerSliceKind = 'sub-ring' | 'system-nav' | 'app-or-shizuku' | 'aur
 
 export type SubRingSourceId = 'apps' | 'work' | 'media' | 'recents';
 
+export type KintoTool = 'people' | 'clipboard' | 'compass' | 'weather';
+export const KINTO_TOOLS = ['people', 'clipboard', 'compass', 'weather'] as const;
 export type SystemNavActionId =
+  | KintoTool
   | 'all-apps'
   | 'home'
   | 'back'
@@ -80,6 +83,22 @@ export const SYSTEM_NAV_OPTIONS: SystemNavMeta[] = [
     description: 'Opens the A–Z app drawer',
   },
   {
+    id: 'people', label: 'People', shortLabel: 'People', iconType: 'people',
+    description: 'Call or message a saved contact',
+  },
+  {
+    id: 'clipboard', label: 'Clipboard', shortLabel: 'Clipboard', iconType: 'clipboard',
+    description: 'Read and copy text on demand',
+  },
+  {
+    id: 'compass', label: 'Compass', shortLabel: 'Compass', iconType: 'compass',
+    description: 'Check magnetic north',
+  },
+  {
+    id: 'weather', label: 'Weather', shortLabel: 'Weather', iconType: 'weather',
+    description: 'See local weather',
+  },
+  {
     id: 'quick-settings',
     label: 'Quick Settings',
     shortLabel: 'QS',
@@ -119,7 +138,7 @@ export const SYSTEM_NAV_OPTIONS: SystemNavMeta[] = [
     label: 'Close Panel',
     shortLabel: 'Close',
     iconType: 'close-panel',
-    description: 'Dismisses Vane without triggering an action',
+    description: 'Dismisses Arc without triggering an action',
   },
 ];
 
@@ -492,7 +511,7 @@ export function resolveInnerSliceToPieSlice(params: {
     if (source === 'work' && appSlices.length < count) {
       appSlices.push({
         id: 'tool-settings',
-        label: 'Launcher Studio',
+        label: 'Kinto Settings',
         action: { type: 'open-settings' },
         iconType: 'settings',
       });

@@ -41,3 +41,10 @@
 .ke-card .ke-dial {width:120px;height:120px;display:grid;place-items:center;border:1px solid #86bcff80;border-radius:50%;background:radial-gradient(#98bcff23,transparent)}
 .ke-card .ke-person {width:100%;border-bottom:1px solid #ffffff15;padding:8px 0 14px}
 @media (prefers-reduced-motion:reduce) { .ke-card {animation:none} }
+
+.ke-card.ke-tool-sheet {
+  inset:auto 0 0; margin-inline:auto; width:min(100%,480px); max-height:85dvh;
+  border-radius:26px 26px 0 0; padding:14px 20px 24px; color:#f7f9ff; font-size:15px;
+}
+.ke-tool-sheet .ke-tools { flex:0 1 auto; }
+.ke-tool-sheet button { min-height:44px; min-width:44px; }

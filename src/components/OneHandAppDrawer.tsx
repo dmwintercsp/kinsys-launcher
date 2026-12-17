@@ -3,10 +3,15 @@ import { Pin, Search, Settings, X } from 'lucide-react';
 import type { Handedness, InstalledApp, RingTarget } from '../types/launcher';
 import { extractScrubberLetters, filterAppsByQuery } from '../utils/launcherState';
 import { triggerTactileFeedback } from '../utils/haptics';
-import { AppIconGlyph } from './AppIconGlyph';
+import { AppIconGlyph, SliceSymbol } from './AppIconGlyph';
+import { recentPackages } from './KintoTools';
+import { KINTO_TOOLS, type KintoTool } from '../utils/slicesArchitect';
+import type { LauncherConfig } from '../types/launcher';
 
 interface OneHandAppDrawerProps {
   apps: InstalledApp[];
+  config: LauncherConfig;
+  onTool: (tool: KintoTool) => void;
   handedness: Handedness;
   hapticsEnabled: boolean;
   onLaunchApp: (app: InstalledApp) => void;
@@ -16,7 +21,7 @@ interface OneHandAppDrawerProps {
 }
 
 export function OneHandAppDrawer({
-  apps,
+  apps, config, onTool,
   handedness,
   hapticsEnabled,
   onLaunchApp,
@@ -24,6 +29,12 @@ export function OneHandAppDrawer({
   onOpenSettings,
   onClose,
 }: OneHandAppDrawerProps) {
+  const [recent] = useState(() => config.showRecent ? recentPackages() : []);
+  const quick = useMemo(() => {
+    const pins = config.showFavorites ? config.ring1AppIds.flatMap(id => apps.filter(a => a.id === id)) : [];
+    const last = recent.flatMap(pkg => apps.filter(a => a.packageName === pkg && !pins.includes(a)));
+    return [...pins, ...last.slice(0, 4)];
+  }, [apps, recent, config.showFavorites, config.ring1AppIds]);
   const [query, setQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [activeLetter, setActiveLetter] = useState<string | null>(null);
@@ -85,7 +96,7 @@ export function OneHandAppDrawer({
     onPinApp(app.id, target);
     setPinMenuAppId(null);
     triggerTactileFeedback('confirm', hapticsEnabled);
-    const label = target === 'primary' ? 'Inner Ring' : target === 'work' ? 'Work Ring' : 'Media Ring';
+    const label = target === 'primary' ? 'Favorites' : target === 'work' ? 'Work Ring' : 'Media Ring';
     setPinConfirmation(`Pinned ${app.label} to ${label}`);
     window.setTimeout(() => setPinConfirmation(null), 2200);
   };
@@ -178,6 +189,16 @@ export function OneHandAppDrawer({
             scrubberOnLeft ? 'pl-11 pr-3' : 'pl-3 pr-11'
           }`}
         >
+          {!query && selectedCategory === 'All' && quick.length > 0 && (
+            <section aria-label="Quick launch" className="py-1 mb-1 border-b border-white/10">
+              <div className="flex gap-1 overflow-x-auto sensu-scroll">
+                {quick.map(app => <button key={app.id} type="button" onClick={() => onLaunchApp(app)}
+                  className="flex w-[63px] flex-col items-center gap-1 shrink-0 py-2 text-[11px]">
+                  <AppIconGlyph app={app} size={32}/><span className="truncate max-w-full">{app.label}</span>
+                </button>)}
+              </div>
+            </section>
+          )}
           {filteredApps.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 text-center px-6">
               <p className="text-sm font-medium text-slate-300">
@@ -242,7 +263,7 @@ export function OneHandAppDrawer({
                         onClick={() => handlePinSelect(app, 'primary')}
                         className="flex-1 py-2 px-2 text-[11px] font-medium rounded-lg bg-white/12 hover:bg-white/20 text-white whitespace-nowrap"
                       >
-                        Inner Ring
+                        Favorites
                       </button>
                       <button
                         type="button"
@@ -318,7 +339,7 @@ export function OneHandAppDrawer({
 
       {/* Thumb-Zone Category Filter (sits with the search field, where
           the thumb already lives — never at the top of the screen) */}
-      <div className="px-4 pt-2.5 pb-1 bg-[#0A0D14] border-t border-white/10">
+      {config.showCategories && <div className="px-4 pt-2.5 pb-1 bg-[#0A0D14] border-t border-white/10">
         <div
           className="flex gap-1.5 overflow-x-auto sensu-scroll pb-1"
           role="tablist"
@@ -347,7 +368,13 @@ export function OneHandAppDrawer({
             );
           })}
         </div>
-      </div>
+      </div>}
+      {!query && <div className="grid grid-cols-4 px-3 py-1 bg-[#0A0D14]" aria-label="Kinto tools">
+        {KINTO_TOOLS.map(tool => <button key={tool} onClick={() => onTool(tool)}
+          type="button" className="flex flex-col items-center justify-center gap-1 min-h-12 text-[11px] capitalize text-slate-200">
+          <SliceSymbol iconType={tool} size={17} color="#b8d6fc"/>{tool}
+        </button>)}
+      </div>}
 
       {/* Bottom-Anchored Search Field (Always Inside Thumb Zone) */}
       <div className="px-4 pt-1 pb-5 bg-[#0A0D14]">

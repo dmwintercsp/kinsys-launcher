@@ -94,6 +94,7 @@ export function evaluateEdgeHandleAvailability(params: {
 }): EdgeHandleAvailability {
   const { config, activeApp, settingsOpen, screenLocked, pieOpen } = params;
 
+  if (!config.arcEnabled) return { available: false, suppressedReason: 'Arc off' };
   if (screenLocked) {
     return { available: false, suppressedReason: 'Lock screen' };
   }
@@ -296,6 +297,21 @@ export function sanitizeStoredConfig(raw: unknown): LauncherConfig {
             : DEFAULT_LAUNCHER_CONFIG.arcSkin;
 
   return {
+    panelSide: obj.panelSide === 'right' ? 'right' : 'left',
+    auraAlignment: obj.auraAlignment === 'right' || obj.auraAlignment === 'left' ? obj.auraAlignment : 'center',
+    auraPins: Array.isArray(obj.auraPins)
+      ? [...new Set(obj.auraPins.filter(id => typeof id === 'string'))].slice(0, 4) : null,
+    arcEnabled: typeof obj.arcEnabled === 'boolean' ? obj.arcEnabled : DEFAULT_LAUNCHER_CONFIG.arcEnabled,
+    panelEnabled: typeof obj.panelEnabled === 'boolean' ? obj.panelEnabled : DEFAULT_LAUNCHER_CONFIG.panelEnabled,
+    showClock: typeof obj.showClock === 'boolean' ? obj.showClock : DEFAULT_LAUNCHER_CONFIG.showClock,
+    showDate: typeof obj.showDate === 'boolean' ? obj.showDate : DEFAULT_LAUNCHER_CONFIG.showDate,
+    showDeviceLevels: typeof obj.showDeviceLevels === 'boolean' ? obj.showDeviceLevels : DEFAULT_LAUNCHER_CONFIG.showDeviceLevels,
+    showSudoku: typeof obj.showSudoku === 'boolean' ? obj.showSudoku : DEFAULT_LAUNCHER_CONFIG.showSudoku,
+    showMedia: typeof obj.showMedia === 'boolean' ? obj.showMedia : DEFAULT_LAUNCHER_CONFIG.showMedia,
+    showFavorites: typeof obj.showFavorites === 'boolean' ? obj.showFavorites : DEFAULT_LAUNCHER_CONFIG.showFavorites,
+    showRecent: typeof obj.showRecent === 'boolean' ? obj.showRecent : DEFAULT_LAUNCHER_CONFIG.showRecent,
+    showCategories: typeof obj.showCategories === 'boolean' ? obj.showCategories : DEFAULT_LAUNCHER_CONFIG.showCategories,
+    clock12: typeof obj.clock12 === 'boolean' ? obj.clock12 : DEFAULT_LAUNCHER_CONFIG.clock12,
     handedness:
       obj.handedness === 'left' || obj.handedness === 'right' || obj.handedness === 'both'
         ? obj.handedness

@@ -84,7 +84,7 @@ const GRANT_ROWS: Array<{
     kind: 'usage',
     icon: ChevronRight,
     title: 'Usage access',
-    detail: 'Optional — for real recent-apps history.',
+    detail: 'Detect games and paused apps opened outside Kinto and show recent apps. Processing stays on this device.',
     granted: (g) => g.usageAccess,
     optional: true,
   },

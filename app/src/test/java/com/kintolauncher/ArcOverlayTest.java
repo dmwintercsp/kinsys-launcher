@@ -1,6 +1,10 @@
 package com.kintolauncher;
 
 import android.content.Context;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
@@ -73,8 +77,71 @@ public class ArcOverlayTest {
             assertEquals(2, windows.getViews().size());
             touch(tab, MotionEvent.ACTION_DOWN, 40);
             touch(tab, MotionEvent.ACTION_UP, 39);
-            assertEquals(3, windows.getViews().size());
-            assertTrue(shadowOf((WebView) windows.getViews().get(2)).getLastLoadedUrl().endsWith("surface=arc"));
+            assertEquals(2, windows.getViews().size()); // Arc taps never open a panel
+            arc.handlePrefs(service).edit().putBoolean("panelEnabled", true).putBoolean("arcEnabled", false).commit();
+            arc.setLauncherForeground(false);
+            assertEquals(1, windows.getViews().size());
+            WebView panel = (WebView) windows.getViews().get(0);
+            assertTrue(shadowOf(panel).getLastLoadedUrl().endsWith("edge=panel-left"));
+            touch(panel, MotionEvent.ACTION_DOWN, 10);
+            touch(panel, MotionEvent.ACTION_UP, 10);
+            assertEquals(2, windows.getViews().size());
+            arc.setLauncherForeground(true);
+            assertTrue(windows.getViews().isEmpty());
+        } finally {
+            controller.destroy();
+            arc.setLauncherForeground(false);
+            ShadowSettings.setCanDrawOverlays(false);
+        }
+    }
+
+    @Test public void latestResumedGameWinsOverSystemAndBackgroundEvents() {
+        var app = org.robolectric.RuntimeEnvironment.getApplication();
+        var stats = app.getSystemService(UsageStatsManager.class);
+        var events = shadowOf(stats);
+        events.addEvent("ordinary.pkg", 1000L, UsageEvents.Event.ACTIVITY_RESUMED);
+        events.addEvent("game.pkg", 2000L, UsageEvents.Event.ACTIVITY_RESUMED);
+        events.addEvent("ordinary.pkg", 2200L, UsageEvents.Event.ACTIVITY_PAUSED);
+        events.addEvent("com.android.systemui", 2300L, UsageEvents.Event.ACTIVITY_RESUMED);
+        var latest = OverlayPause.Companion.latestApp(stats.queryEvents(0, 2500L));
+        assertEquals("game.pkg", latest.getFirst());
+        assertEquals(Long.valueOf(2000L), latest.getSecond());
+        assertNull(OverlayPause.Companion.latestApp(stats.queryEvents(2100L, 2500L)));
+        var pkg = new PackageInfo();
+        pkg.packageName = "game.pkg";
+        pkg.applicationInfo = new ApplicationInfo();
+        pkg.applicationInfo.packageName = pkg.packageName;
+        pkg.applicationInfo.category = ApplicationInfo.CATEGORY_GAME;
+        shadowOf(app.getPackageManager()).installPackage(pkg);
+        var pause = new OverlayPause(app, () -> kotlin.Unit.INSTANCE);
+        try {
+            pause.launched(latest.getFirst(), latest.getSecond());
+            assertTrue(pause.paused());
+            pause.home();
+            assertFalse(pause.paused());
+        } finally { pause.close(); }
+    }
+
+    @Test public void gameAndExcludedLaunchDetachTheActualTouchWindowUntilAppChange() {
+        ShadowSettings.setCanDrawOverlays(true);
+        var arc = KintoArcOverlayService.Companion;
+        arc.setLauncherForeground(true);
+        var controller = Robolectric.buildService(KintoArcOverlayService.class).create();
+        var service = controller.get();
+        ShadowWindowManagerImpl windows = Shadow.extract(service.getSystemService(Context.WINDOW_SERVICE));
+        try {
+            var bridge = new KintoNativeBridge(service, js -> kotlin.Unit.INSTANCE);
+            bridge.setArcHandleConfig("{\"gamePackages\":[\"game.pkg\"],\"excludedPackages\":[\"manual.pkg\"]}");
+            arc.launched("game.pkg", 1);
+            arc.setLauncherForeground(false);
+            assertTrue(windows.getViews().isEmpty());
+            arc.launched("ordinary.pkg", 2);
+            assertEquals(1, windows.getViews().size());
+            arc.launched("manual.pkg", 3);
+            assertTrue(windows.getViews().isEmpty());
+            bridge.setArcHandleConfig("{\"hideGames\":false,\"gamePackages\":[\"game.pkg\"]}");
+            arc.launched("game.pkg", 4);
+            assertEquals(1, windows.getViews().size());
             arc.setLauncherForeground(true);
             assertTrue(windows.getViews().isEmpty());
         } finally {

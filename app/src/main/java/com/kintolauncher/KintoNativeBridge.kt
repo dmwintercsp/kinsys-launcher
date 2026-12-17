@@ -80,8 +80,10 @@ class KintoNativeBridge(
         val intent = context.packageManager.getLaunchIntentForPackage(packageName)
             ?: return false
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val at = System.currentTimeMillis()
         return try {
             context.startActivity(intent)
+            mainHandler.post { KintoArcOverlayService.launched(packageName, at) }
             true
         } catch (e: Exception) {
             false
@@ -802,7 +804,18 @@ class KintoNativeBridge(
     fun setArcHandleConfig(json: String) {
         try {
             val o = JSONObject(json)
+            fun packages(key: String): Set<String> {
+                val array = o.optJSONArray(key) ?: return emptySet()
+                return (0 until array.length()).mapNotNull { array.optString(it).takeIf(String::isNotBlank) }.toSet()
+            }
             KintoArcOverlayService.handlePrefs(context).edit()
+                .putBoolean("arcEnabled", o.optBoolean("arcEnabled", true))
+                .putBoolean("panelEnabled", o.optBoolean("panelEnabled", false))
+                .putString("panelSide", if (o.optString("panelSide") == "right") "right" else "left")
+                .putBoolean("hideGames", o.optBoolean("hideGames", true))
+                .putBoolean("hideMedia", o.optBoolean("hideMedia", false))
+                .putStringSet("gamePackages", packages("gamePackages"))
+                .putStringSet("excludedPackages", packages("excludedPackages"))
                 .putString(KintoArcOverlayService.KEY_SIDE, o.optString("side", "right"))
                 .putInt(KintoArcOverlayService.KEY_LENGTH, o.optInt("lengthPx", 120))
                 .putInt(KintoArcOverlayService.KEY_THICKNESS, o.optInt("thicknessPx", 6))

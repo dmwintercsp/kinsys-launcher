@@ -28,6 +28,8 @@ import type {
 } from '../types/launcher';
 import { triggerTactileFeedback } from '../utils/haptics';
 import { EdgePanel } from './EdgePanel';
+import { KintoToolSheet } from './KintoTools';
+import type { KintoTool } from '../utils/slicesArchitect';
 import { getKintoNative, isNativeShell, type NativeMediaSession } from '../utils/nativeBridge';
 import { useLocalWeather } from '../utils/weather';
 import { WeatherLayer } from './WeatherLayer';
@@ -222,18 +224,19 @@ export function AndroidPhoneStage({
   mobileSettingsOverlay,
 }: AndroidPhoneStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const [edgeMode, setEdgeMode] = useState<'compact'|'all'|null>(null);
-  const tapStart = useRef(0);
-  const panelLeft = config.handedness === 'left';
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [tool, setTool] = useState<KintoTool | null>(null);
+  const panelStart = useRef<{x:number; y:number} | null>(null);
+  const panelLeft = config.panelSide === 'left';
   React.useLayoutEffect(() => {
-    const open = (e: Event) => {
-      e.preventDefault();
-      setEdgeMode('compact');
+    if (!arcOverlayMode || !config.panelEnabled) return;
+    const open = (event: Event) => {
+      event.preventDefault();
+      setPanelOpen(true);
     };
-    if (!arcOverlayMode) return;
     window.addEventListener('kinsys-edge-panel', open);
     return () => window.removeEventListener('kinsys-edge-panel', open);
-  }, [arcOverlayMode]);
+  }, [arcOverlayMode, config.panelEnabled]);
   const [stageSize, setStageSize] = useState({ width: 384, height: 780 });
   const [pieState, setPieState] = useState<PieInteractionState>(INITIAL_PIE_STATE);
   const [imgFailed, setImgFailed] = useState(false);
@@ -782,10 +785,16 @@ export function AndroidPhoneStage({
       return;
     }
 
-    if (arcOverlayMode && (action.type === 'open-drawer' ||
+    if (!practiceMode && (action.type === 'open-drawer' ||
         (action.type === 'system-nav' && action.nav === 'all-apps'))) {
       closePie('confirm', true);
-      setEdgeMode('all');
+      onSetDrawerOpen(true);
+      return;
+    }
+    if (!practiceMode && action.type === 'system-nav' &&
+        (action.nav === 'clipboard' || action.nav === 'people' || action.nav === 'compass' || action.nav === 'weather')) {
+      closePie('confirm', true);
+      setTool(action.nav);
       return;
     }
     closePie('confirm');
@@ -1397,7 +1406,6 @@ export function AndroidPhoneStage({
 
   const handleEdgePointerDown = (e: React.PointerEvent<HTMLButtonElement>, edge: AnchorEdge) => {
     e.stopPropagation();
-    tapStart.current = performance.now();
     beginEdgeGesture(e, edge);
   };
 
@@ -1531,16 +1539,8 @@ export function AndroidPhoneStage({
       // Ignore if capture was already released
     }
 
-    // Tap only the visible handle. A vertical scroll or abandoned swipe is a cancel.
+    // A tap on Arc never opens the separate Edge Panel.
     if (wasArmedOnly) {
-      const rect = stageRef.current?.getBoundingClientRect();
-      if (isNativeShell() && !arcOverlayMode && !mobileSettingsOpen && !drawerOpen &&
-          !practiceMode && !d.moved && e.type === 'pointerup' && rect &&
-          performance.now() - tapStart.current <= 280 &&
-          Math.abs(d.startY - rect.height * config.handleVerticalPct / 100) <= config.handleLengthPx / 2 + 14 &&
-          Math.abs(e.clientX - rect.left - d.startX) < 8 && Math.abs(e.clientY - rect.top - d.startY) < 8) {
-        setEdgeMode('compact');
-      }
       pointerMotionRef.current = null;
       return;
     }
@@ -1649,10 +1649,21 @@ export function AndroidPhoneStage({
 
   // Only a menu that remains after release needs keyboard and Back focus.
   useEffect(() => {
-    if (arcOverlayMode && (edgeMode || (pieState.isOpen && pieState.isSticky))) {
+    if (arcOverlayMode && (tool || drawerOpen || (pieState.isOpen && pieState.isSticky))) {
       getKintoNative()?.focusArcMenu?.();
     }
-  }, [arcOverlayMode, edgeMode, pieState.isOpen, pieState.isSticky]);
+  }, [arcOverlayMode, drawerOpen, tool, pieState.isOpen, pieState.isSticky]);
+
+  const dismissDrawer = () => {
+    onSetDrawerOpen(false);
+    onPieClosed?.();
+  };
+  useEffect(() => {
+    if (!drawerOpen || tool || pieState.isOpen) return;
+    const back = (e: Event) => { e.preventDefault(); dismissDrawer(); };
+    window.addEventListener('kinsys-back', back, true);
+    return () => window.removeEventListener('kinsys-back', back, true);
+  });
 
   // The small Android handle owns the initial touch stream even after
   // the full window appears. Feed it into the same gesture path as Home.
@@ -1805,7 +1816,7 @@ export function AndroidPhoneStage({
   const timeString = now.toLocaleTimeString([], {
     hour: '2-digit',
     minute: '2-digit',
-    hour12: false,
+    hour12: config.clock12,
   });
   const dateString = now.toLocaleDateString([], {
     weekday: 'long',
@@ -1822,7 +1833,7 @@ export function AndroidPhoneStage({
     screenLocked: runtime.screenLocked,
     pieOpen: pieState.isOpen,
   });
-  const handlesVisible = !arcOverlayMode && !edgeMode && edgeAvailability.available;
+  const handlesVisible = !arcOverlayMode && !panelOpen && !tool && edgeAvailability.available;
   const homeScreenVisible =
     !arcOverlayMode &&
     !drawerOpen &&
@@ -2001,7 +2012,8 @@ export function AndroidPhoneStage({
           </button>
         </div>
       ) : (
-        <div className="relative z-10 px-6 pt-2">
+        <div className="relative z-10 px-6 pt-2"
+          style={config.artifactEnabled && config.artifactPlacement === 'top-ambient' ? { paddingTop: 174 } : undefined}>
           {/* Unobtrusive Top-Left '🧪' Live Context Simulator Pill */}
           {!isNativeShell() && homeScreenVisible && (
             <div className="mb-2 flex items-center justify-start">
@@ -2018,16 +2030,17 @@ export function AndroidPhoneStage({
             </div>
           )}
 
-          <div
+          {config.showClock && <div data-testid="home-clock"
             className="font-display leading-none font-light tracking-[-0.03em] text-white tabular-nums"
             style={{ fontSize: 'clamp(44px, 7.5vh, 64px)' }}
           >
             {timeString}
-          </div>
-          <div className="mt-1.5 text-sm font-medium text-white/85">{dateString}</div>
+          </div>}
+          {config.showDate && <div className="mt-1.5 text-sm font-medium text-white/85">{dateString}</div>}
           <div className="mt-1 text-xs text-white/60 tabular-nums">
-            {weatherPrefix}Brightness {runtime.brightnessKnown === false ? '—' : Math.round(runtime.brightness * 100) + '%'} · Volume{' '}
-            {runtime.volumeKnown === false ? '—' : Math.round(runtime.volume * 100) + '%'}
+            {weatherPrefix.replace(/ · $/, '')}
+            {config.showDeviceLevels && <>{weatherPrefix && ' · '}Brightness {runtime.brightnessKnown === false ? '—' : Math.round(runtime.brightness * 100) + '%'} · Volume{' '}
+            {runtime.volumeKnown === false ? '—' : Math.round(runtime.volume * 100) + '%'}</>}
           </div>
 
           {/* Media slot — KinSys shell: REAL media sessions only. No
@@ -2036,7 +2049,7 @@ export function AndroidPhoneStage({
               controls folded in, not a card. Outside the shell the
               authored strip stays for the design preview. */}
           {isNativeShell() ? (
-            mediaSession ? (
+            config.showMedia && mediaSession ? (
               <MediaVisualizer
                 session={mediaSession}
                 onTogglePlay={onTogglePlay}
@@ -2071,7 +2084,7 @@ export function AndroidPhoneStage({
           {/* Native Built-in Focus Module: Sudoku */}
           {(() => {
             const sudokuApp = appsById.get('sudoku');
-            if (!sudokuApp) return null;
+            if (!config.showSudoku || !sudokuApp) return null;
             return (
               <button
                 type="button"
@@ -2232,10 +2245,34 @@ export function AndroidPhoneStage({
         </div>
       )}
 
-      {edgeMode && <EdgePanel apps={arcOverlayMode ? apps.filter(a=>a.id!=='sudoku') : apps}
-        pinned={[...config.ring1AppIds,...config.workRingAppIds,...config.mediaRingAppIds]}
-        left={panelLeft} weather={weather} allApps={edgeMode==='all'} launch={onLaunchApp}
-        dismiss={()=>{setEdgeMode(null);onPieClosed?.();}}/>}
+      {config.panelEnabled && !arcOverlayMode && homeScreenVisible && !mobileSettingsOpen &&
+        !pieState.isOpen && !tool && !panelOpen && (
+          <button aria-label="Open Edge Panel" data-testid="panel-handle"
+            className="absolute z-[61] touch-none h-[72px] w-[26px] -translate-y-1/2"
+            style={{[panelLeft ? 'left':'right']: 0, top: config.handleVerticalPct < 50 ? '77%' : '23%'}}
+            onPointerDown={e=>{
+              e.stopPropagation();
+              panelStart.current={x:e.clientX,y:e.clientY};
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerUp={e=>{
+              e.stopPropagation();
+              const start=panelStart.current;
+              panelStart.current=null;
+              if(!start) return;
+              const dx=(e.clientX-start.x)*(panelLeft?1:-1), dy=Math.abs(e.clientY-start.y);
+              if ((dx>=12 && dx>dy*.55) || (Math.abs(dx)<8 && dy<8)) setPanelOpen(true);
+            }}
+            onPointerCancel={()=>{panelStart.current=null}}
+            onClick={e=>{if(e.detail===0) setPanelOpen(true)}}>
+            <EdgeHandleVisual shape="pill" edge={config.panelSide} lengthPx={44}
+              thicknessPx={4} opacity={0.82} accentColor="#CBD5E1"/>
+          </button>
+      )}
+      {panelOpen && <EdgePanel apps={arcOverlayMode ? apps.filter(a=>a.id!=='sudoku') : apps}
+        left={panelLeft} weather={weather} launch={onLaunchApp}
+        dismiss={()=>{setPanelOpen(false);onPieClosed?.();}}/>}
+      {tool && <KintoToolSheet tool={tool} weather={weather} dismiss={()=>{setTool(null);onPieClosed?.();}}/>}
 
       {/* Sensu Radial Pie Overlay */}
       <SensuPieFan
@@ -2306,19 +2343,19 @@ export function AndroidPhoneStage({
       {/* One-Handed App Drawer */}
       {drawerOpen && (
         <OneHandAppDrawer
-          apps={apps}
+          apps={arcOverlayMode ? apps.filter(a => a.id !== 'sudoku') : apps}
+          config={config}
           handedness={config.handedness}
           hapticsEnabled={config.hapticsEnabled}
-          onLaunchApp={(app) => {
-            onSetDrawerOpen(false);
-            onLaunchApp(app);
-          }}
+          onLaunchApp={app => { dismissDrawer(); onLaunchApp(app); }}
+          onTool={name => { onSetDrawerOpen(false); setTool(name); }}
           onPinApp={onPinApp}
           onOpenSettings={() => {
-            onSetDrawerOpen(false);
-            onOpenSettings();
+            dismissDrawer();
+            if (arcOverlayMode) getKintoNative()?.showLauncherSettings?.();
+            else onOpenSettings();
           }}
-          onClose={() => onSetDrawerOpen(false)}
+          onClose={dismissDrawer}
         />
       )}
 
