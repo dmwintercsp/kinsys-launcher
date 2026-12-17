@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Kinto</string>
-    <string name="arc_lock_name">Arc Lock</string>
-    <string name="arc_lock_description">Locks the screen only when you choose Lock in Kinto. This service does not read your screen, collect events or perform gestures. Normal Android unlock rules apply.</string>
-</resources>

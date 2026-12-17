@@ -1,0 +1,9 @@
+{
+  "package": "com.kintolauncher.kinsys.arc",
+  "versionCode": 20,
+  "versionName": "1.8.0",
+  "size": 18813388,
+  "sha256": "710213eab2bc52270160b2391044198f2bd92b4d5d2945fe8cf6623e915ee29b",
+  "parts": 7,
+  "notes": "Check for updates in Kinto Settings. Download on demand and verify each build before Android asks you to install. Smaller download with unused reference media removed."
+}
