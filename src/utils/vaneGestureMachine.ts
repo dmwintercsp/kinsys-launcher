@@ -4,7 +4,7 @@ import {
 } from './vaneQuickActions';
 
 export type VaneGestureSliceKind = 'sub-ring' | 'app' | 'other';
-export type VaneSubRingId = 'apps' | 'work' | 'media' | 'recents';
+export type VaneSubRingId = import('./slicesArchitect').SubRingSourceId;
 
 /** Quiet-window duration (ms) confirming a fast pointer has genuinely stopped inside an app slice */
 export const VANE_VELOCITY_SETTLE_MS = 48;

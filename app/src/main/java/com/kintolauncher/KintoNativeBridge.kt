@@ -104,7 +104,21 @@ class KintoNativeBridge(
     }
 
     private val compass by lazy { EdgeCompass(context, evaluateJs) }
-    fun stopSensors() = compass.enable(false)
+    private var dictation:ArcDictation? = null
+    fun stopSensors() {
+        compass.enable(false)
+        dictation?.stop()
+    }
+    @JavascriptInterface fun arcVoice(start:Boolean) {
+        val host=activity ?: return
+        mainHandler.post {
+            if (!start) dictation?.stop()
+            else {
+                val input=dictation ?: ArcDictation(host,evaluateJs).also { dictation=it }
+                input.start()
+            }
+        }
+    }
     @JavascriptInterface fun edgeCompass(on: Boolean) { mainHandler.post { compass.enable(on) } }
     @JavascriptInterface fun edgePeople(): String = EdgePeople.list(context)
     @JavascriptInterface fun edgePerson(id: String, mode: String): Boolean = EdgePeople.action(context, id, mode)

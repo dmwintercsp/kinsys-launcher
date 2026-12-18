@@ -494,9 +494,9 @@ export default function App() {
   const topAuraItem = useMemo(() => getTopPriorityItem(infomaticStore), [infomaticStore]);
 
   const ring1Slices = useMemo(
-    () => buildPrimaryPieSlices(config, installedApps, runtime.recentAppIds, topAuraItem).map(slice =>
+    () => buildPrimaryPieSlices(config, installedApps, runtime.recentAppIds, topAuraItem, {history:intelligence.memory.history,learning:intelligence.memory.learning,hidden:intelligence.memory.hidden,suggested:intelligence.suggestions.map(s=>s.app.packageName)}).map(slice =>
       isNativeShell() ? bindSmartSlice(slice,intelligence.smartSliceAction) : slice),
-    [config, installedApps, runtime.recentAppIds, topAuraItem, intelligence.smartSliceAction]
+    [config, installedApps, runtime.recentAppIds, topAuraItem, intelligence.smartSliceAction,intelligence.memory,intelligence.suggestions]
   );
 
   const outerSlices = useMemo(

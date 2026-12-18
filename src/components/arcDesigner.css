@@ -1,0 +1,33 @@
+.ad-page{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;color:#f4f7ff;padding:16px 16px 28px;font-size:14px;line-height:1.45}
+.ad-page>*+*{margin-top:12px}
+.ad-page header,.ad-bar,.ad-row,.ad-page button,.ad-save,.ad-members,.ad-members span{display:flex;align-items:center;gap:8px}
+.ad-page header{color:#9be6d9;margin:0 2px 15px}
+.ad-page h3{color:#f4f7ff;font-weight:600;font-size:18px;letter-spacing:-.035em}
+.ad-page small,.ad-page p{font-size:12px;color:#a9bad0;display:block;font-weight:400}
+.ad-page header small{margin-left:auto;color:#a6e7d9}
+.ad-page button{min-height:42px;justify-content:center;padding:0 12px;border-radius:16px;font-size:13px;font-weight:540}
+.ad-page button:disabled{opacity:.38}
+.ad-page button:active{background:#ffffff15}
+.ad-compose{border-radius:21px;background:linear-gradient(115deg,#203345,#182139);border:1px solid #9ec9ec33;padding:12px}
+.ad-page textarea,.ad-save input{width:100%;color:white;background:transparent;resize:none;outline:none;font-size:16px;user-select:text}
+.ad-page textarea{padding:3px 5px;display:block}
+.ad-compose:focus-within,.ad-save:focus-within{border-color:#99dbdc}
+.ad-page .ad-main{margin-left:auto;background:#a2ebda;color:#10292a;font-weight:650;padding:0 17px}
+.ad-presets,.ad-members{display:flex;flex-wrap:wrap;gap:6px}
+.ad-presets button{font-size:12px;min-height:35px;border:1px solid #ffffff21}
+.ad-modes{display:grid;grid-template-columns:repeat(3,1fr);background:#ffffff0b;border-radius:16px;padding:4px}
+.ad-modes button{font-size:12px;text-transform:capitalize;min-height:36px;padding:0 3px;border-radius:12px}
+.ad-modes [aria-pressed=true]{background:#c7e6ff;color:#112336}
+.ad-page [role=status],.ad-undo{font-size:13px;color:#a2ebda}
+.ad-page [role=status]:empty{display:none}
+.ad-page .ad-note{color:#ffcf99}
+.ad-save,.ad-list{background:#ffffff0a;border-radius:18px;border:1px solid #ffffff0c;overflow:hidden}
+.ad-save{padding:4px 6px 4px 14px;color:#9be6d9}
+.ad-list>div+div{border-top:1px solid #ffffff14}
+.ad-list [data-selected=true]{background:#81e5e711}
+.ad-row{gap:0;padding:5px 3px}
+.ad-row button:first-child{flex:1;text-align:left;justify-content:flex-start;overflow-wrap:anywhere;min-width:0}
+.ad-row button:first-child svg{flex:none}
+.ad-members{font-size:11px;color:#c6d4e8;padding:0 13px 12px}
+.ad-members span{border-radius:16px;background:#0003;padding:4px 9px 4px 5px;gap:5px;overflow-wrap:anywhere}
+.ad-footer{position:sticky;bottom:-28px;padding:12px 0 18px;background:linear-gradient(transparent,#101826 15%);z-index:3}

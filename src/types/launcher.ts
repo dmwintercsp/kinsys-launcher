@@ -73,6 +73,7 @@ export type AppIconName =
   | 'grid-3x3';
 
 export interface InstalledApp {
+  androidCategory?: string;
   id: string;
   packageName: string;
   label: string;
@@ -84,6 +85,7 @@ export interface InstalledApp {
 }
 
 export type SliceIconType =
+  | 'group-social' | 'group-game' | 'group-chat' | 'group-maps' | 'group-music' | 'group-photos'
   | 'app'
   | 'sub-work'
   | 'sub-media'

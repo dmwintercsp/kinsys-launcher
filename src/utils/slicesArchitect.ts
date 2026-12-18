@@ -18,7 +18,8 @@ export const MAX_SUBRING_COUNT = 8;
 
 export type InnerSliceKind = 'sub-ring' | 'system-nav' | 'app-or-shizuku' | 'aura-smart';
 
-export type SubRingSourceId = 'apps' | 'work' | 'media' | 'recents';
+import {groupKeys,groups,isGroup,groupMembers,type Group,type GroupContext} from './arcGroups';
+export type SubRingSourceId = Group | 'apps' | 'work' | 'media' | 'recents';
 
 export type KintoTool = 'people' | 'clipboard' | 'compass' | 'weather';
 export const KINTO_TOOLS = ['people', 'clipboard', 'compass', 'weather'] as const;
@@ -54,6 +55,8 @@ export interface InnerSliceSpec {
   kind: InnerSliceKind;
   /** Used when kind === 'sub-ring' */
   subRingId?: SubRingSourceId;
+  groupPackages?: string[];
+  groupMode?: 'designed'|'adaptive'|'contextual';
   /** Customizable button count (2..8) when kind === 'sub-ring' */
   subRingCount?: number;
   /** Used when kind === 'system-nav' */
@@ -152,6 +155,8 @@ export interface SubRingMeta {
 }
 
 export const SUB_RING_OPTIONS: SubRingMeta[] = [
+  ...groupKeys.map(id=>({id,label:groups[id][0],shortLabel:groups[id][0],iconType:groups[id][1],
+    defaultCount:6,description:'Installed apps · '+groups[id][0]})),
   {
     id: 'apps',
     label: 'Apps Ring',
@@ -277,7 +282,7 @@ const VALID_KINDS: InnerSliceKind[] = [
   'app-or-shizuku',
   'aura-smart',
 ];
-const VALID_SUB_RINGS: SubRingSourceId[] = ['apps', 'work', 'media', 'recents'];
+const VALID_SUB_RINGS: SubRingSourceId[] = ['apps', 'work', 'media', 'recents', ...groupKeys];
 const VALID_SYS_NAV: SystemNavActionId[] = SYSTEM_NAV_OPTIONS.map((o) => o.id);
 const VALID_SECONDARY: SecondaryActionId[] = SECONDARY_ACTION_OPTIONS.map((o) => o.id);
 
@@ -429,6 +434,7 @@ export function getTopAuraRightNowAction(
  */
 export function resolveInnerSliceToPieSlice(params: {
   spec: InnerSliceSpec;
+  groupContext?: GroupContext;
   allApps: InstalledApp[];
   ring1AppIds: string[];
   workRingAppIds: string[];
@@ -481,7 +487,11 @@ export function resolveInnerSliceToPieSlice(params: {
     );
 
     let candidateIds: string[] = [];
-    if (source === 'work') {
+    if (isGroup(source)) {
+      candidateIds=groupMembers(spec,allApps,params.groupContext).map(a=>a.id);
+      if (!candidateIds.length) return {id:spec.id,label:groups[source][0]+' · All Apps',
+        iconType:groups[source][1],subtitle:'No matching apps',action:{type:'open-drawer'}};
+    } else if (source === 'work') {
       candidateIds = workRingAppIds;
     } else if (source === 'media') {
       candidateIds = mediaRingAppIds;
@@ -554,7 +564,11 @@ export function resolveInnerSliceToPieSlice(params: {
       };
     }
 
-    const app = byId.get(spec.appId ?? 'camera') ?? allApps[0];
+    const app = byId.get(spec.appId ?? 'camera');
+    if (!app) return {
+      id: spec.id, label: 'All Apps', subtitle: 'App unavailable', iconType: 'all-apps',
+      action: { type: 'open-drawer' },
+    };
     return {
       id: spec.id,
       label: app.label,
@@ -691,6 +705,10 @@ export function updateInnerSlice(
       kind: nextKind,
     };
 
+    if (nextKind!=='sub-ring' || slice.subRingId!==merged.subRingId) {
+      delete merged.groupPackages;
+      delete merged.groupMode;
+    }
     // Ensure kind-specific fields stay clean & valid when switching types
     if (nextKind === 'sub-ring') {
       merged.subRingId = merged.subRingId ?? 'apps';
@@ -789,6 +807,12 @@ export function sanitizeInnerSlices(raw: unknown): InnerSliceSpec[] {
           ? (obj.subRingId as SubRingSourceId)
           : 'apps';
       clean.subRingCount = clampSubRingCount(obj.subRingCount, 5);
+      if (isGroup(clean.subRingId)) {
+        clean.groupMode=obj.groupMode==='contextual'?'contextual':obj.groupMode==='designed'?'designed':'adaptive';
+        if(clean.groupMode==='designed' && Array.isArray(obj.groupPackages)) {
+          clean.groupPackages=[...new Set(obj.groupPackages.filter(p=>typeof p==='string' && /^[a-zA-Z0-9_.]{1,240}$/.test(p)))].slice(0,8);
+        }
+      }
     } else if (kind === 'system-nav') {
       clean.systemAction =
         typeof obj.systemAction === 'string' &&

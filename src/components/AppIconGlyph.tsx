@@ -173,6 +173,12 @@ interface SliceSymbolProps {
 export function SliceSymbol({ iconType, size, color, isTorchOn = false }: SliceSymbolProps) {
   const strokeWidth = 2;
   switch (iconType) {
+    case 'group-social': return <Users size={size} color={color}/>;
+    case 'group-game': return <Gamepad2 size={size} color={color}/>;
+    case 'group-chat': return <MessageSquare size={size} color={color}/>;
+    case 'group-maps': return <MapPin size={size} color={color}/>;
+    case 'group-music': return <Music size={size} color={color}/>;
+    case 'group-photos': return <ImageIcon size={size} color={color}/>;
     case 'people': return <Users size={size} color={color} aria-hidden="true" />;
     case 'clipboard': return <Clipboard size={size} color={color} aria-hidden="true" />;
     case 'compass': return <Compass size={size} color={color} aria-hidden="true" />;

@@ -58,6 +58,7 @@ interface KintoNativeBridge {
   getSystemState(): string;
   /** JSON string: { status: available|downloadable|downloading|unavailable, downloading } */
   getAiStatus(): string;
+  arcVoice?(start:boolean):void;
   aiDownload(): void;
   /** Async: result arrives through window.__kintoAiResolve(requestId, payloadJson). */
   aiGenerate(requestId: string, prompt: string): void;
@@ -667,7 +668,7 @@ export function deviceApps(catalog: InstalledApp[]): InstalledApp[] {
       const id = authored?.id ?? pkg;
       used.add(id);
       result.push({
-        ...meta, id, label, packageName: pkg, summary: label,
+        ...meta, id, label, packageName: pkg, summary: label, androidCategory:entry.category,
         category: meta.category === 'AI' ? 'AI' : OS_CATEGORY_MAP[entry.category ?? ''] ?? meta.category,
       });
     }

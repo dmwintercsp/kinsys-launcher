@@ -76,6 +76,7 @@ import {
 } from '../utils/vaneGestureMachine';
 import { evaluateEdgeInwardSwipe } from '../utils/vaneVisualCraft';
 import { getArcThemeCssVars, getVaneThemePalette } from '../utils/vaneThemes';
+import {isGroup} from '../utils/arcGroups';
 import { AuraHomeCluster } from './AuraHomeCluster';
 import { EdgeHandleVisual } from './EdgeHandleVisual';
 import { OneHandAppDrawer } from './OneHandAppDrawer';
@@ -1656,6 +1657,12 @@ export function AndroidPhoneStage({
           return;
         }
         if (target.action.type === 'open-sub-ring') {
+          // Designed app groups have a primary app on release. Dwell and
+          // secondary selection still use the original Arc gesture machine.
+          if (isGroup(target.action.ringId) && target.action.slices[0] && !current.activeSubRing) {
+            executeSlice(target.action.slices[0]);
+            return;
+          }
           // Strict sub-ring dwell enforcement: releasing a drag early over a sub-ring node
           // must NEVER bypass the configured Sub-Ring Dwell Delay.
           if (current.activeSubRing?.ringId === target.action.ringId) {

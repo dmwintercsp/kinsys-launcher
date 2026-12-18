@@ -110,7 +110,7 @@ export interface VaneQuickActionState {
 }
 
 export interface VaneDwellState {
-  ringId: 'apps' | 'work' | 'media' | 'recents';
+  ringId: import('../utils/slicesArchitect').SubRingSourceId;
   sliceIndex: number;
   center: Point2D;
   startMs: number;

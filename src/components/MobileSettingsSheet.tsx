@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { isNativeShell } from '../utils/nativeBridge';
+import {ArcDesigner} from "./ArcDesigner";
 import { ArcPreferences, SettingsIndex, SettingsPage, titleFor, type Page } from './KintoSettings';
 
 import {
@@ -171,7 +172,7 @@ export function MobileSettingsSheet({
   onResetDefaults,
   onClose,
 }: MobileSettingsSheetProps) {
-  const [sheetTab, setSheetTab] = useState<'look' | 'handle' | 'rings'>('look');
+  const [sheetTab, setSheetTab] = useState<'look' | 'handle' | 'rings' | 'design'>('look');
   const [mobileSkinTab, setMobileSkinTab] = useState<ArcSkinSubcategory>(() =>
     getArcSkinConfig(config.arcSkin).subcategory
   );
@@ -444,7 +445,7 @@ export function MobileSettingsSheet({
         {/* Compact Segmented Header */}
         <div className="flex items-center gap-2 px-4 pb-3 border-b border-white/[0.08]">
           <div
-            className="flex-1 grid grid-cols-3 gap-1 p-1 rounded-xl bg-white/[0.06]"
+            className="flex-1 grid grid-cols-4 gap-1 p-1 rounded-xl bg-white/[0.06]"
             role="tablist"
             aria-label="Settings sections"
           >
@@ -453,6 +454,7 @@ export function MobileSettingsSheet({
                 { id: 'look', label: 'Look' },
                 { id: 'handle', label: 'Edge & Feel' },
                 { id: 'rings', label: 'Slices' },
+                { id: 'design', label: '✦ Design' },
               ] as const
             ).map((tab) => (
               <button
@@ -462,7 +464,7 @@ export function MobileSettingsSheet({
                 aria-selected={sheetTab === tab.id}
                 data-testid={`mobile-settings-tab-${tab.id}`}
                 onClick={() => setSheetTab(tab.id)}
-                className={`min-h-[36px] px-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                className={`min-h-[36px] px-0.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                   sheetTab === tab.id
                     ? 'bg-white text-[#111827]'
                     : 'text-slate-300 hover:text-white'
@@ -474,6 +476,7 @@ export function MobileSettingsSheet({
           </div>
         </div>
 
+        {sheetTab==='design' && <ArcDesigner config={config} apps={apps} wallpaper={activeWallpaper} update={onUpdateConfig}/>}
         {/* TAB 1: LOOK */}
         {sheetTab === 'look' && (
           <div className="flex-1 flex flex-col min-h-0">
@@ -1069,6 +1072,7 @@ export function MobileSettingsSheet({
         {/* TAB 3: SLICES */}
         {sheetTab === 'rings' && (
           <div className="flex-1 overflow-y-auto sensu-scroll px-4 py-4 space-y-5">
+            <button className="text-sm rounded-2xl bg-teal-200/10 text-teal-100 w-full py-3" onClick={()=>setSheetTab('design')}>✦ Design with AURA</button>
             {/* Compact Live Right-Edge Arc Preview */}
             <SlicesArcPreview
               ring1Slices={ring1Slices}

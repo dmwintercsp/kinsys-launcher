@@ -130,7 +130,8 @@ export function buildPrimaryPieSlices(
   config: LauncherConfig,
   allApps: InstalledApp[],
   recentAppIds: string[],
-  topAuraItem?: AuraBriefPriorityItem | null
+  topAuraItem?: AuraBriefPriorityItem | null,
+  groupContext?: import('./arcGroups').GroupContext
 ): PieSlice[] {
   const specs =
     Array.isArray(config.innerSlices) && config.innerSlices.length > 0
@@ -145,7 +146,7 @@ export function buildPrimaryPieSlices(
       workRingAppIds: config.workRingAppIds,
       mediaRingAppIds: config.mediaRingAppIds,
       recentAppIds,
-      topAuraItem,
+      topAuraItem, groupContext,
     })
   );
 }
