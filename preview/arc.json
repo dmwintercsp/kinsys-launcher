@@ -1,0 +1,9 @@
+{
+  "package": "com.kintolauncher.kinsys.preview",
+  "versionCode": 24,
+  "versionName": "1.12.0",
+  "size": 19247579,
+  "sha256": "2dd499764759ad47e5c836840600758c3206dac4a73092e4fbd2d9e2bc705330",
+  "parts": 27,
+  "notes": "AURA previews notification destinations, uses supported app actions and offers manual replies. Shade filtering runs in Android after opt-in. The drawer adds local search, long-press shortcuts, optional release to launch and a wider two-column layout."
+}
