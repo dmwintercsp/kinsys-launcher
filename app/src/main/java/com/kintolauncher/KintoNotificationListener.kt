@@ -12,7 +12,7 @@ import org.json.JSONObject
  * Notification listener with two jobs:
  *  1. Its declaration is what lets MediaSessionManager hand the bridge
  *     the device's active media sessions.
- *  2. It keeps a small ring of recent notifications (sender, title, text)
+ *  2. It reconciles a live, in-memory index of notifications
  *     that the bridge serves to the web layer, where the on-device AI
  *     classifies them into the Aura brief / shield digest.
  * Nothing leaves the phone. Inert until the user grants notification
@@ -23,8 +23,20 @@ class KintoNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         clearSnapshot()
+        service = this
+        reconcile()
+    }
+
+    // Run on the listener thread, never the synchronous JS bridge. Re-reading
+    // Android fills holes after process restarts, bursts and missed callbacks.
+    private fun reconcile() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
-        active.sortedBy { it.postTime }.takeLast(60).forEach { onNotificationPosted(it) }
+        val keys = active.mapTo(HashSet()) { it.key }
+        synchronized(recent) {
+            recent.keys.retainAll(keys)
+            intents.keys.retainAll(keys)
+        }
+        active.sortedBy { it.postTime }.forEach { capture(it, true) }
         connected = true
         changed()
     }
@@ -40,20 +52,27 @@ class KintoNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        val notification = sbn?.notification ?: return
-        if (sbn.packageName == packageName) return
+        if (sbn == null) return
+        capture(sbn, false)
         changed()
-        forget(sbn.key)
-        if (notification.flags and Notification.FLAG_ONGOING_EVENT != 0) return
-        if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+    }
 
+    private fun capture(sbn: StatusBarNotification, refreshing: Boolean) {
+        val notification = sbn.notification ?: return
+        if (sbn.packageName == packageName) return
+        val old = synchronized(recent) { recent[sbn.key] }
+        if (refreshing && old?.optLong("postedAt") == sbn.postTime) return
         val extras = notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val text = (
-            extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
-                ?: extras.getCharSequence(Notification.EXTRA_TEXT)
-            )?.toString()?.trim().orEmpty()
-        if (title.isEmpty() && text.isEmpty()) return
+        val text = sequenceOf(Notification.EXTRA_BIG_TEXT, Notification.EXTRA_TEXT)
+            .mapNotNull { extras.getCharSequence(it)?.toString()?.trim()?.takeIf(String::isNotEmpty) }
+            .firstOrNull() ?: extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+                ?.lastOrNull()?.toString()?.trim().orEmpty()
+        val ignore = Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY
+        if (notification.flags and ignore != 0 || (title.isEmpty() && text.isEmpty())) {
+            forget(sbn.key)
+            return
+        }
 
         val appLabel = try {
             val pm = applicationContext.packageManager
@@ -62,21 +81,7 @@ class KintoNotificationListener : NotificationListenerService() {
             sbn.packageName
         }
 
-        // Retain the notification's own intent so a brief tap can reopen
-        // the EXACT conversation/event it came from (Michael, 2026-12-07).
         val contentIntent = notification.contentIntent
-        synchronized(intents) {
-            if (contentIntent != null) {
-                intents[sbn.key] = contentIntent
-            } else {
-                intents.remove(sbn.key)
-            }
-            while (intents.size > 30) {
-                val eldest = intents.keys.firstOrNull()
-                if (eldest != null) intents.remove(eldest) else break
-            }
-        }
-
         val entry = JSONObject()
         entry.put("id", sbn.key)
         entry.put("revision", ++revision)
@@ -85,10 +90,20 @@ class KintoNotificationListener : NotificationListenerService() {
         entry.put("title", title)
         entry.put("text", text.take(1500))
         entry.put("postedAt", sbn.postTime)
+        entry.put("firstSeen", old?.optLong("firstSeen") ?: sbn.postTime)
+        entry.put("category", notification.category)
+        entry.put("canOpen", contentIntent?.isActivity == true)
+        entry.put("clearable", sbn.isClearable)
+        // Sender exceptions are scoped to the app and conversation title.
+        // Never persist raw titles, message text, notification keys or codes.
+        if (title.isNotBlank() && title != appLabel && notification.category == Notification.CATEGORY_MESSAGE) {
+            val identity = sbn.packageName + "|" + (notification.shortcutId ?: title.trim().lowercase())
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(identity.toByteArray())
+            entry.put("senderKey", java.math.BigInteger(1, digest).toString(16).padStart(64, '0'))
+        }
         synchronized(recent) {
-            recent.removeAll { it.optString("id") == sbn.key }
-            recent.addFirst(entry)
-            while (recent.size > 30) recent.removeLast()
+            recent[sbn.key] = entry
+            if (contentIntent == null) intents.remove(sbn.key) else intents[sbn.key] = contentIntent
         }
     }
 
@@ -102,16 +117,50 @@ class KintoNotificationListener : NotificationListenerService() {
         @Volatile var connected = false
             private set
 
+        private var service: KintoNotificationListener? = null
         private fun forget(key: String) {
-            synchronized(intents) { intents.remove(key) }
-            synchronized(recent) { recent.removeAll { it.optString("id") == key } }
+            synchronized(recent) {
+                recent.remove(key)
+                intents.remove(key)
+            }
         }
 
         private fun clearSnapshot() {
             connected = false
+            service = null
+            synchronized(recent) {
+                intents.clear()
+                recent.clear()
+            }
             changed()
-            synchronized(intents) { intents.clear() }
-            synchronized(recent) { recent.clear() }
+        }
+
+        private val reconcileTask = Runnable { service?.reconcile() }
+        fun refresh() {
+            handler.post { if (!handler.hasCallbacks(reconcileTask)) handler.postDelayed(reconcileTask, 80) }
+        }
+
+        fun dismissPromotion(id: String, rev: Long) {
+            handler.post {
+                val listener = service ?: return@post
+                val entry = synchronized(recent) { recent[id] } ?: return@post
+                if (!current(id, rev) || !entry.optBoolean("clearable")) return@post
+                val settings = runCatching { JSONObject(RoutineMemory.read(listener)) }.getOrNull() ?: return@post
+                val since = settings.optLong("dismissPromosSince", 0)
+                val posted = entry.optLong("postedAt")
+                if (since <= 0 || posted <= since || System.currentTimeMillis() - posted !in 0L..60000L ||
+                    !settings.optBoolean("brief", true)) return@post
+                val pkg = entry.optString("packageName")
+                val allowed = settings.optJSONArray("shieldAllowed") ?: JSONArray()
+                if ((0 until allowed.length()).any { allowed.optString(it) == pkg }) return@post
+                val senders = settings.optJSONArray("shieldSenders") ?: JSONArray()
+                if ((0 until senders.length()).any {
+                    senders.optJSONObject(it)?.optString("senderKey") == entry.optString("senderKey")
+                }) return@post
+                val live = runCatching { listener.getActiveNotifications(arrayOf(id))?.singleOrNull() }.getOrNull()
+                if (live?.key == id && live.postTime == posted && live.isClearable)
+                    runCatching { listener.cancelNotification(id) }
+            }
         }
 
         // A pulse carries no content. Coalesce bursts and let each live surface
@@ -129,7 +178,7 @@ class KintoNotificationListener : NotificationListenerService() {
         }
 
         fun current(id: String, rev: Long): Boolean = synchronized(recent) {
-            connected && recent.any { it.optString("id") == id && it.optLong("revision") == rev && !it.optBoolean("hidden") }
+            connected && recent[id]?.let { it.optLong("revision") == rev && !it.optBoolean("hidden") } == true
         }
 
         private var revision = 0L
@@ -137,20 +186,20 @@ class KintoNotificationListener : NotificationListenerService() {
         // Only a still-active revision may receive a model result. Never persist messages.
         fun updateBrief(id: String, rev: Long, value: String) {
             synchronized(recent) {
-                val entry = recent.firstOrNull { it.optString("id") == id && it.optLong("revision") == rev } ?: return
+                val entry = recent[id]?.takeIf { it.optLong("revision") == rev } ?: return
                 if (value == "hide") entry.put("hidden", true)
                 else if (value.length < 12000) runCatching { entry.put("analysis", JSONObject(value)) }
                 changed()
             }
         }
 
-        private val recent = ArrayDeque<JSONObject>()
+        private val recent = LinkedHashMap<String, JSONObject>()
         private val intents = LinkedHashMap<String, PendingIntent>()
 
         fun recentAsJson(): String {
             val array = JSONArray()
             synchronized(recent) {
-                for (entry in recent) array.put(entry)
+                for (entry in recent.values.sortedByDescending { it.optLong("postedAt") }) array.put(entry)
             }
             return array.toString()
         }
@@ -160,13 +209,16 @@ class KintoNotificationListener : NotificationListenerService() {
          * the exact conversation/event. False when the intent is gone
          * (notification dismissed, app updated, device rebooted).
          */
-        fun openIntent(id: String, context: Context): Boolean {
-            val intent = synchronized(intents) { intents[id] } ?: return false
+        fun openIntent(id: String, context: Context, rev: Long? = null): Boolean {
+            val intent = synchronized(recent) {
+                if (rev != null && !current(id, rev)) return false
+                intents[id]?.takeIf { it.isActivity }
+            } ?: return false
             return try {
-                intent.send()
+                intent.send(context, 0, null)
                 true
             } catch (e: PendingIntent.CanceledException) {
-                synchronized(intents) { intents.remove(id) }
+                synchronized(recent) { if (intents[id] == intent) intents.remove(id) }
                 false
             } catch (e: Exception) {
                 false

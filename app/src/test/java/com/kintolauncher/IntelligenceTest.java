@@ -45,4 +45,32 @@ public class IntelligenceTest {
             assertEquals("[]",cache.recentAsJson());
         } finally { controller.destroy(); }
     }
+
+    @Test public void listenerRetainsMoreThanThirtyAndCoalescesReposts() throws Exception {
+        var controller = Robolectric.buildService(KintoNotificationListener.class).create();
+        var listener = controller.get();
+        var cache = KintoNotificationListener.Companion;
+        try {
+            var n = new Notification.Builder(listener,"test").setCategory(Notification.CATEGORY_MESSAGE)
+                .setContentTitle("Test sender").setContentText("Test body").build();
+            for (int i=1; i<=41; i++) {
+                listener.onNotificationPosted(new StatusBarNotification("android","android",i,null,1000,0,0,n,
+                    android.os.Process.myUserHandle(),i));
+            }
+            var before = new JSONArray(cache.recentAsJson());
+            assertEquals(41, before.length());
+            var repost = new StatusBarNotification("android","android",1,null,1000,0,0,n,android.os.Process.myUserHandle(),42L);
+            listener.onNotificationPosted(repost);
+            var after = new JSONArray(cache.recentAsJson());
+            assertEquals(41, after.length());
+            var row = after.getJSONObject(0);
+            assertEquals(1L,row.getLong("firstSeen"));
+            assertEquals(42L,row.getLong("postedAt"));
+            assertTrue(row.getString("senderKey").matches("[a-f0-9]{64}"));
+            assertFalse(row.getBoolean("canOpen"));
+            assertNotEquals(before.getJSONObject(40).getLong("revision"),row.getLong("revision"));
+            listener.onNotificationRemoved(repost);
+            assertEquals(40,new JSONArray(cache.recentAsJson()).length());
+        } finally { controller.destroy(); }
+    }
 }

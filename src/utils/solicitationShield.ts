@@ -4,9 +4,13 @@ import type {NativeNotification} from './nativeBridge';
 export type ShieldMode = 'free' | 'pro';
 export type ShieldReason = 'FREE_KEYWORD' | 'PRO_SEMANTIC';
 export type ShieldEntry = {
+  senderKey?: string;
+  detail?: string;
   key: string; packageName: string; appLabel: string; postedAt: number; reason: ShieldReason;
 };
 export type ShieldPreferences = {
+  shieldSenders: {packageName:string; senderKey:string}[];
+  dismissPromosSince: number;
   shieldMode: ShieldMode; shieldAllowed: string[]; shieldedEntries: ShieldEntry[];
 };
 export type BriefNotice = NativeNotification & {proPreview?: boolean};
@@ -20,15 +24,23 @@ const validPkg = (value: unknown): value is string => typeof value === 'string' 
 const LOG_LIMIT = 30;
 export function readShield(data: Partial<ShieldPreferences>): ShieldPreferences {
   const allowed = Array.isArray(data.shieldAllowed) ? [...new Set(data.shieldAllowed.filter(validPkg))].slice(-128) : [];
+  const validSender = (key:unknown):key is string => typeof key==='string' && /^[a-f0-9]{64}$/.test(key);
+  const shieldSenders = Array.isArray(data.shieldSenders) ? data.shieldSenders
+    .filter(s=>validPkg(s?.packageName) && validSender(s.senderKey)).slice(-128)
+    .map(({packageName,senderKey})=>({packageName,senderKey})) : [];
+  const dismissPromosSince = Number.isSafeInteger(data.dismissPromosSince) && data.dismissPromosSince!>0
+    ? data.dismissPromosSince! : 0;
   const entries: ShieldEntry[] = [];
   if (Array.isArray(data.shieldedEntries)) for (const e of data.shieldedEntries) {
     if (!validPkg(e?.packageName) || allowed.includes(e.packageName) || typeof e.key !== 'string' ||
         !/^[0-9a-f]{8}$/.test(e.key) || typeof e.appLabel !== 'string' || !Number.isFinite(e.postedAt) ||
         !['FREE_KEYWORD','PRO_SEMANTIC'].includes(e.reason)) continue;
-    entries.push({key:e.key, packageName:e.packageName, appLabel:e.appLabel.slice(0,80), postedAt:e.postedAt, reason:e.reason});
+    if (shieldSenders.some(s=>s.packageName===e.packageName && s.senderKey===e.senderKey)) continue;
+    entries.push({...(validSender(e.senderKey) ? {senderKey:e.senderKey} : {}),
+      ...(e.detail && reasons.includes(e.detail) ? {detail:e.detail} : {}),key:e.key, packageName:e.packageName, appLabel:e.appLabel.slice(0,80), postedAt:e.postedAt, reason:e.reason});
     if (entries.length === LOG_LIMIT) break;
   }
-  return {shieldMode:data.shieldMode === 'pro' ? 'pro' : 'free', shieldAllowed:allowed, shieldedEntries:entries};
+  return {shieldSenders,dismissPromosSince,shieldMode:data.shieldMode === 'pro' ? 'pro' : 'free', shieldAllowed:allowed, shieldedEntries:entries};
 }
 
 // Shield exceptions and suggestion exclusions have different meanings. Never change launch history here.
@@ -38,11 +50,19 @@ export function allowShieldApp<T extends ShieldPreferences>(prefs:T, pkg:string)
     shieldedEntries:prefs.shieldedEntries.filter(e=>e.packageName!==pkg)};
 }
 
+export function allowShieldSender<T extends ShieldPreferences>(prefs:T, entry:ShieldEntry):T {
+  if (!entry.senderKey || !/^[a-f0-9]{64}$/.test(entry.senderKey)) return prefs;
+  const {packageName,senderKey} = entry;
+  const other = (e:{packageName:string;senderKey?:string}) => e.packageName!==packageName || e.senderKey!==senderKey;
+  return {...prefs,shieldSenders:[...prefs.shieldSenders.filter(other),{packageName,senderKey}].slice(-128),
+    shieldedEntries:prefs.shieldedEntries.filter(other)};
+}
+
 // An Android notification key can include a conversation tag. Store only a
 // compact deduplication fingerprint, never its key, title, text, analysis or PIN.
 export function auditKey(n:NativeNotification) {
   let hash = 2166136261;
-  for (const c of JSON.stringify([n.packageName,n.id,n.postedAt])) {
+  for (const c of JSON.stringify([n.packageName,n.id,n.firstSeen ?? n.senderKey ?? null])) {
     hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
   }
   return (hash >>> 0).toString(16).padStart(8,'0');
@@ -52,16 +72,18 @@ export function mergeShieldLog(previous:ShieldEntry[], blocked:ShieldEntry[]) {
   const seen = new Map(previous.map(e=>[e.key,e]));
   for (const entry of blocked) seen.set(entry.key,entry);
   const next = Array.from(seen.values()).sort((a,b)=>b.postedAt-a.postedAt).slice(0,LOG_LIMIT);
-  return next.every((e,i)=>e.key===previous[i]?.key && e.reason===previous[i]?.reason) &&
+  return next.every((e,i)=>e.key===previous[i]?.key && e.reason===previous[i]?.reason &&
+    e.postedAt===previous[i]?.postedAt && e.detail===previous[i]?.detail && e.senderKey===previous[i]?.senderKey) &&
     next.length===previous.length ? previous : next;
 }
 
 const content = (n:NativeNotification) => (n.title+' '+n.text).normalize('NFKC').replace(/\s+/g,' ').trim();
+const reasons = ['Opt-out footer','Promotion','Fundraising','Carrier offer','Shortcode campaign','Outreach or digest','On-device review'];
 const free = [
   /\b(?:unsubscribe|reply\s+["']?stop|text\s+stop|stop\s+to\s+(?:opt[ -]?out|end|cancel|quit|unsubscribe)|opt[ -]?out\s+by\s+replying)\b/i,
-  /(?:\d+(?:\.\d+)?\s*)?%\s*off\b|\b(?:flash sale|promo code|coupon code|shop now|limited[- ]time (?:offer|deal)|claim your (?:reward|prize)|exclusive deal)\b/i,
+  /(?:\d+(?:\.\d+)?\s*)?%\s*off\b|\b(?:flash sale|promo code|coupon code|shop now|limited[- ]time (?:offer|deal)|claim your (?:reward|prize)|exclusive deal|get your (?:kid|teen) a \$\d+ bonus)\b/i,
   /\b(?:donate (?:now|\$\d+)|(?:donate|contribute|chip in).{0,55}(?:campaign|election|ballot|PAC|match|majority)|chip in (?:today|now|\$)|(?:campaign|election|political|donation|fundraising|PAC|vote|ballot|majority)\b.{0,90}\b(?:donate|deadline|contribute|match|chip in|donation))|(?:actblue|winred)\.(?:com|org)\b/i,
-  /\b(?:carrier|wireless|mobile|unlimited (?:data|plan)|verizon|t-mobile|at&t)\b.{0,75}\b(?:upgrade (?:now|today|your (?:phone|device|plan))|free (?:phone|line|upgrade)|special offer|save \$|deal today|add a line)/i,
+  /\b(?:carrier|wireless|mobile|unlimited (?:data|plan)|verizon|t-mobile|at&t)\b.{0,75}\b(?:upgrade (?:now|today|your (?:phone|device|plan))|free (?:phone|line|upgrade)|special offer|save \$|deal today|add (?:a |a new )?(?:wireless )?line)/i,
   /\btext\s+[a-z]{2,14}\s+to\s+\d{5,6}\b/i,
 ];
 const semantic = [
@@ -74,13 +96,32 @@ const semantic = [
   /\b(?:people you may know|suggested (?:posts|friends|connections|accounts)|trending (?:on|posts|in)|posts? you (?:may have missed|might like)|(?:daily|weekly|social) (?:digest|roundup|highlights)|viewed your profile|what you missed on)\b/i,
 ];
 
-export function classifySolicitation(n:NativeNotification):ShieldReason|null {
+function decision(n:NativeNotification):{reason:ShieldReason;detail:string}|null {
   const text = content(n);
-  if (free.some(r=>r.test(text)) ||
-    (/^\d{5,6}\b/.test(n.title) && /\b(?:deals?|sale|claim|redeem|campaign|donate|vote|boost your plan)\b/i.test(n.text))) return 'FREE_KEYWORD';
-  if (extractCode(n)) return null;
-  if (semantic.some(r=>r.test(text)) || n.analysis?.classification==='SHIELDED') return 'PRO_SEMANTIC';
+  // A footer by itself never invalidates a transactional code or security alert.
+  if (free[1].test(text)) return {reason:'FREE_KEYWORD',detail:reasons[1]};
+  if (extractCode(n) || protectedAlert(n,text)) return null;
+  const hit = free.findIndex(r=>r.test(text));
+  if (hit>=0) return {reason:'FREE_KEYWORD',detail:reasons[hit]};
+  if (/^\d{5,6}\b/.test(n.title) && /\b(?:deals?|sale|claim|redeem|campaign|donate|vote|boost your plan)\b/i.test(n.text))
+    return {reason:'FREE_KEYWORD',detail:reasons[4]};
+  if (semantic.some(r=>r.test(text))) return {reason:'PRO_SEMANTIC',detail:reasons[5]};
+  if (n.analysis?.classification==='SHIELDED') return {reason:'PRO_SEMANTIC',detail:reasons[6]};
   return null;
+}
+
+export function classifySolicitation(n:NativeNotification):ShieldReason|null {
+  return decision(n)?.reason ?? null;
+}
+
+// Android dismissal is explicitly opt-in, prospective and deliberately narrower than the Brief.
+export function canDismissPromo(n:NativeNotification, prefs:ShieldPreferences, now:number) {
+  if (!prefs.dismissPromosSince || n.postedAt<=prefs.dismissPromosSince || now-n.postedAt>60_000 ||
+      n.postedAt>now || !n.clearable || n.hidden || n.revision==null || extractCode(n) ||
+      prefs.shieldAllowed.includes(n.packageName) || prefs.shieldSenders.some(s=>s.packageName===n.packageName && s.senderKey===n.senderKey)) return false;
+  const text=content(n);
+  return !protectedAlert(n,text) && !/\b(?:code|pin|otp|passcode|order|payment|transaction|delivery|receipt|appointment|meeting|reminder|account|security|fraud|urgent)\b/i.test(text)
+    && free[0].test(text) && (free[1].test(text) || free[2].test(text) || free[3].test(text));
 }
 
 // Only extract a number adjacent to an explicit authentication or pickup cue.
@@ -100,13 +141,15 @@ export function filterBrief(input:NativeNotification[], prefs:ShieldPreferences)
   const review:NativeNotification[] = [];
   for (const n of input) {
     if (n.hidden || ['android','com.android.systemui','com.android.shell'].includes(n.packageName)) continue;
-    const allowed = prefs.shieldAllowed.includes(n.packageName);
-    const reason = allowed ? null : classifySolicitation(n);
-    if (!allowed && reason!=='FREE_KEYWORD' && !n.analysis && n.revision!=null && !extractCode(n)) {
+    const allowed = prefs.shieldAllowed.includes(n.packageName) ||
+      prefs.shieldSenders.some(s=>s.packageName===n.packageName && s.senderKey===n.senderKey);
+    const match = allowed ? null : decision(n);
+    const reason = match?.reason;
+    if (!allowed && !reason && !protectedAlert(n,content(n)) && !statusUpdate(n) && !n.analysis && n.revision!=null && !extractCode(n)) {
       review.push(n);
     }
     if (reason==='FREE_KEYWORD' || (reason && prefs.shieldMode==='pro')) {
-      blocked.push({key:auditKey(n),packageName:n.packageName,appLabel:n.appLabel.slice(0,80),postedAt:n.postedAt,reason});
+      blocked.push({...(n.senderKey ? {senderKey:n.senderKey} : {}),detail:match?.detail,key:auditKey(n),packageName:n.packageName,appLabel:n.appLabel.slice(0,80),postedAt:n.postedAt,reason});
     } else {
       // A model's "shielded" summary must never replace the original on pass-through.
       eligible.push({...n,analysis:n.analysis?.classification==='SHIELDED' ? undefined : n.analysis,
@@ -129,34 +172,62 @@ export function bindSmartSlice(slice:PieSlice, smart:SmartSliceAction):PieSlice 
       smart.label==='Open Event' ? 'smart-event' : smart.label==='Track Order' ? 'smart-delivery' : 'notifications'};
 }
 
-export function urgentAction(n:BriefNotice, now:number) {
-  if (n.hidden || n.proPreview) return null;
+const threat = /\b(?:unrecognized (?:login|sign-in|device)|security alert|suspicious (?:activity|login|sign-in)|fraud alert|break[- ]in|smoke detected|carbon monoxide)\b/i;
+const missed = /\bmissed (?:voice |video |phone )?call\b/i;
+const door = /\b(?:motion detected|(?:person|someone|new face|visitor) (?:detected|at (?:the )?.{0,20}door)|doorbell (?:rang|pressed)|alarm triggered)\b/i;
+const finance = /\b(?:transaction|withdrawal|deposit|transfer|payment (?:due|received|declined)|card (?:used|declined)|purchase approved|account balance)\b/i;
+const delivery = /\b(?:out for delivery|ready for (?:pick[- ]?up|collection)|track (?:your )?(?:order|package)|package (?:arrived|delivered))\b/i;
+const event = /\b(?:starts? (?:in \d+ min(?:ute)?s?|now|soon)|meeting in \d+ min|join (?:your )?(?:meeting|call)|event starting)\b/i;
+const urgent = /\b(?:urgent|asap|please (?:call|respond|reply) (?:me )?(?:now|immediately)|need (?:you|a reply) (?:right )?now)\b/i;
+
+function protectedAlert(n:NativeNotification,text:string) {
+  return ['missed_call','call','alarm','event'].includes(n.category ?? '') ||
+    [threat,missed,door,finance,delivery,event].some(rule=>rule.test(text));
+}
+function statusUpdate(n:NativeNotification) {
+  return ['status','service','progress','transport'].includes(n.category ?? '') ||
+    /^(?:(?:device|vehicle|bluetooth|car) )?(?:connected|disconnected|charging|synced|online|offline)[.!]?$/i.test((n.text || n.title).trim());
+}
+
+export function priorityOf(n:BriefNotice, now:number, preferred=false) {
   const text = content(n);
-  const age = now - n.postedAt;
+  const age = Math.max(0,now-n.postedAt);
   const code = extractCode(n);
   const pickup = /\b(pick[- ]?up|delivery|locker|collection)\b/i.test(text);
   const ai = n.analysis;
-  const base = {id:n.id, sourcePackage:n.packageName, sublabel:n.appLabel};
-  if (code) {
-    if (age > (pickup ? 24*60 : 15)*60_000) return null;
-    return {score:pickup ? 105 : 110, action:{...base,label:pickup?'Copy PIN':'Copy OTP',
-      actionType:'COPY_CODE',payload:code} satisfies SmartSliceAction};
+  const base = {id:n.id,sourcePackage:n.packageName,sublabel:n.appLabel};
+  function ranked(category:string, score:number, label?:string, payload?:string) {
+    const actionable = label && (payload || n.canOpen!==false) && age<=86400000;
+    const action:SmartSliceAction|null = actionable ? {...base,label,
+      actionType:payload ? 'COPY_CODE':'OPEN_NOTIFICATION',payload:payload ?? n.id} : null;
+    const decay = Math.min(18,Math.floor(age/3600000));
+    return {category,score:score===100 ? score : Math.max(0,score-decay+(preferred ? 2 : 0)),action};
   }
-  if (age > 24*60*60_000 || ai?.classification==='SHIELDED') return null;
-  const event = ai?.classification==='UPCOMING_EVENT' ||
-    /\b(?:starts? (?:in \d+ min(?:ute)?s?|now|soon)|meeting in \d+ min|join (?:your )?(?:meeting|call)|event starting)\b/i.test(text);
-  const delivery = ai?.classification==='DELIVERY' ||
-    /\b(?:out for delivery|ready for (?:pick[- ]?up|collection)|track (?:your )?(?:order|package)|package (?:arrived|delivered))\b/i.test(text);
-  const urgent = (ai?.classification==='URGENT_REPLY' && ai.priorityScore>=80) ||
-    /\b(?:urgent|asap|please (?:call|respond|reply) (?:me )?(?:now|immediately)|need (?:you|a reply) (?:right )?now)\b/i.test(text);
-  if (!event && !delivery && !urgent) return null;
-  return {score:Math.max(71,ai?.priorityScore ?? (urgent ? 95 : event ? 90 : 75)),
-    action:{...base,label:event?'Open Event':delivery?'Track Order':'Open Alert',
-      actionType:'OPEN_NOTIFICATION',payload:n.id} satisfies SmartSliceAction};
+  if (n.hidden || n.proPreview || ai?.classification==='SHIELDED') return ranked('Outreach',0);
+  if (code) return age <= (pickup ? 1440 : 15)*60000
+    ? ranked(pickup?'Pickup':'Verification',pickup?80:100,pickup?'Copy PIN':'Copy OTP',code)
+    : ranked('Expired code',1);
+  if (threat.test(text) || n.category==='alarm') return ranked('Security',100,'Open Alert');
+  if (missed.test(text) || n.category==='missed_call') return ranked('Missed call',90,'Missed Call');
+  if (door.test(text)) return ranked('Home security',90,'Open Alert');
+  if (event.test(text) || n.category==='event') return ranked('Calendar',85,'Open Event');
+  if (delivery.test(text)) return ranked('Delivery',80,'Track Order');
+  if (finance.test(text)) return ranked('Account',70);
+  if (statusUpdate(n)) return ranked('Device status',10);
+  if (urgent.test(text) || (ai?.classification==='URGENT_REPLY' && ai.priorityScore>=80)) return ranked('Urgent',95,'Open Alert');
+  if (ai?.classification==='UPCOMING_EVENT') return ranked('Calendar',85,'Open Event');
+  if (ai?.classification==='DELIVERY') return ranked('Delivery',80,'Track Order');
+  if (n.category==='msg' || /messag|sms|chat|signal|whatsapp/i.test(n.packageName)) return ranked('Message',70);
+  return ranked('Update',30);
 }
 
-export function activeBrief(eligible:BriefNotice[], now=Date.now()) {
-  const ranked = eligible.map(n=>({n,candidate:urgentAction(n,now)})).sort((a,b)=>
-    (b.candidate?.score ?? 0)-(a.candidate?.score ?? 0) || b.n.postedAt-a.n.postedAt);
-  return {items:ranked.slice(0,12).map(r=>r.n),smartSliceAction:ranked[0]?.candidate?.action ?? openBrief};
+export function urgentAction(n:BriefNotice, now:number) {
+  const {score,action}=priorityOf(n,now);
+  return action ? {score,action} : null;
+}
+
+export function activeBrief(eligible:BriefNotice[], now=Date.now(), preferred=new Set<string>()) {
+  const ranked = eligible.filter(n=>!n.hidden).map(n=>({n,...priorityOf(n,now,preferred.has(n.packageName))}))
+    .sort((a,b)=>b.score-a.score || b.n.postedAt-a.n.postedAt).slice(0,12);
+  return {items:ranked.map(r=>r.n),smartSliceAction:ranked.find(r=>r.action)?.action ?? openBrief};
 }

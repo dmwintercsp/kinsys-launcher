@@ -29,6 +29,7 @@ export interface AuraContextSatellite {
   /** When this satellite mirrors a live classified notification, the
    *  retained-notification link so a drop can open the exact item. */
   notificationId?: string;
+  notificationRevision?: number;
   sourcePackage?: string;
 }
 
@@ -43,6 +44,7 @@ export interface AuraDropTarget {
   actionPill: string;
   /** Live-notification link for satellite targets (see satellite). */
   notificationId?: string;
+  notificationRevision?: number;
   sourcePackage?: string;
 }
 
@@ -78,6 +80,7 @@ export interface AuraBriefPriorityItem {
   /** KinSys shell: the notification this item came from, so a tap can
    *  reopen the exact conversation/event via its retained intent. */
   notificationId?: string;
+  notificationRevision?: number;
   sourcePackage?: string;
 }
 
@@ -355,8 +358,9 @@ export function resolveContextSatellites(
       y,
       orbitPhaseDeg: slot.orbitPhaseDeg,
       orbitRadiusPx: slot.orbitRadiusPx,
-      actionPill: liveItem?.sourcePackage ? 'Open notification' : liveItem?.actionLabel || slot.actionPill,
+      actionPill: liveItem?.sourcePackage ? (liveItem.notificationRevision!=null && liveItem.actionLabel || 'Open notification') : liveItem?.actionLabel || slot.actionPill,
       notificationId: liveItem?.notificationId,
+      notificationRevision: liveItem?.notificationRevision,
       sourcePackage: liveItem?.sourcePackage,
     });
   }
@@ -392,6 +396,7 @@ export function buildAuraDropTargets(
       y: s.y,
       actionPill: s.actionPill,
       notificationId: s.notificationId,
+      notificationRevision: s.notificationRevision,
       sourcePackage: s.sourcePackage,
     })),
   ];

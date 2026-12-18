@@ -19,7 +19,6 @@ import {
   nativeLaunchApp,
   nativeLockScreen,
   nativeMediaCommand,
-  nativeOpenNotification,
   nativeOpenShizukuApp,
   nativeRequestShizukuPermission,
   nativeRunDeviceAction,
@@ -490,7 +489,8 @@ export default function App() {
 
   const intelligence = useIntelligence(installedApps, runtime.isPlaying, ARC_MODE, runtime.assistantOpen, mobileSheetOpen);
   const infomaticStore = useMemo(() => isNativeShell()
-    ? {...previewStore, priorityItems:intelligence.priority} : previewStore,
+    ? {...previewStore, priorityItems:intelligence.priority.filter(item=>!item.proPreview &&
+        item.category!=='Device status' && item.category!=='Expired code')} : previewStore,
     [previewStore, intelligence.priority]);
   const topAuraItem = useMemo(() => getTopPriorityItem(infomaticStore), [infomaticStore]);
 
@@ -860,11 +860,7 @@ export default function App() {
   const handleAuraDropConfirm = (
     target: import('./utils/auraOrbital').AuraDropTarget
   ) => {
-    if (target.notificationId && nativeOpenNotification(target.notificationId)) {
-      intelligence.hideNotice(target.notificationId);
-      if (target.sourcePackage) intelligence.learn(target.sourcePackage);
-      return;
-    }
+    if (target.notificationId && intelligence.openAlert(target.notificationId,target.notificationRevision)) return;
     if (target.sourcePackage) {
       if (nativeLaunch(target.sourcePackage)) intelligence.learn(target.sourcePackage);
       else showShizukuStatusPill('Notification no longer available');
@@ -874,11 +870,7 @@ export default function App() {
   };
 
   const handleOpenBriefItem = (item: AuraBriefPriorityItem) => {
-    if (item.notificationId && nativeOpenNotification(item.notificationId)) {
-      intelligence.hideNotice(item.notificationId);
-      if (item.sourcePackage) intelligence.learn(item.sourcePackage);
-      return;
-    }
+    if (item.notificationId && intelligence.openAlert(item.notificationId,item.notificationRevision)) return;
     if (item.sourcePackage) {
       if (nativeLaunch(item.sourcePackage)) intelligence.learn(item.sourcePackage);
       else showShizukuStatusPill('Notification no longer available');

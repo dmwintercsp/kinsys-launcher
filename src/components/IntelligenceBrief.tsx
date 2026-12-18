@@ -9,27 +9,28 @@ import {AppIconGlyph} from './AppIconGlyph';
 import './intelligence.css';
 
 function ModelStatus() {
-  const {model,check} = useKinto();
-  const label = {checking:'Checking Gemini Nano…', available:'Gemini Nano ready',
+  const {model,check,busy,failed,diagnostics} = useKinto();
+  const label = {checking:'Checking Gemini Nano…', available:failed ? 'Nano review limited · Local rules active' :
+      busy ? 'Gemini Nano reviewing…' : diagnostics.reviewed ? 'Gemini Nano active' : 'Gemini Nano available',
     unavailable:'Gemini Nano unavailable', downloadable:'Gemini Nano needs a download',
     downloading:'Downloading Gemini Nano…'}[model];
   return <div className="ki-status">
-    <span><i className={model === 'available' ? 'ready' : ''}/>{label}</span>
+    <span><i className={model === 'available' && !failed ? 'ready' : ''}/>{label}</span>
     {model === 'downloadable' && <button onClick={()=>{nativeAiDownload();check()}}>Download</button>}
     {model === 'unavailable' && <button onClick={check}>Recheck</button>}
   </div>;
 }
 
 function BriefStatus() {
-  const {memory,access,model,count,summarized,failed,busy,checkingAlerts} = useKinto();
+  const {memory,access,model,count,summarized,failed,busy,diagnostics} = useKinto();
   if (!memory.brief) return <>Notification brief off</>;
   if (access === 'off') return <>Notification access is off.</>;
   if (access === 'waiting') return <>Waiting for Android to connect the notification listener.</>;
   if (access === 'checking') return <>Checking notification access…</>;
-  if (!count && checkingAlerts) return <>Checking notifications on this phone…</>;
-  if (!count) return <>No eligible notifications in the current feed.</>;
-  if (failed) return <>Some alerts couldn’t be summarized. Showing their original text.</>;
-  if (model !== 'available') return <>Using on-device rules.</>;
+  if (!count) return diagnostics.shielded ? <>{diagnostics.shielded} active alerts filtered by Shield.</> :
+    <>No eligible notifications in the current feed.</>;
+  if (failed) return <>{count} shown · {diagnostics.failures} using original text</>;
+  if (model !== 'available') return <>{count} shown · Local rules</>;
   return <>{count} active · {summarized} reviewed by Nano{busy ? ' · Updating…' : ''}</>;
 }
 
@@ -43,7 +44,7 @@ function ShieldModeControl() {
 }
 
 function ShieldLog() {
-  const {shieldedEntries,allowApp,snapshot} = useKinto();
+  const {shieldedEntries,allowApp,allowSender,snapshot} = useKinto();
   const [expanded,setExpanded] = useState(false);
   return <div className="ki-shield">
     <div className="ki-shield-head">
@@ -53,13 +54,14 @@ function ShieldLog() {
       <ShieldModeControl/>
     </div>
     {expanded && <section className="ki-audit" aria-label="Shield log">
-      <p>{shieldedEntries.length ? 'Last 30 blocked alerts. Allowing an app lets all its notifications through.' : 'No blocked alerts yet.'}</p>
+      <p>{shieldedEntries.length ? 'Up to 30 recent blocks. Allowing an app lets all its alerts through.' : 'No blocked alerts yet.'}</p>
       {shieldedEntries.map(entry=>{
         const live = snapshot.find(n=>n.packageName===entry.packageName && auditKey(n)===entry.key);
         return <div key={entry.key} className="ki-log-row">
           <strong>{entry.appLabel}</strong>
-          <small>{entry.reason==='FREE_KEYWORD'?'Keyword':'Outreach or digest'} · {new Date(entry.postedAt).toLocaleString()}</small>
+          <small>{entry.detail ?? (entry.reason==='FREE_KEYWORD'?'Keyword':'Outreach or digest')} · {new Date(entry.postedAt).toLocaleString()}</small>
           {live && <p>{[live.title,live.text].filter(Boolean).join(' · ')}</p>}
+          {entry.senderKey && <button type="button" onClick={()=>allowSender(entry)}>Allow sender</button>}
           <button type="button" onClick={()=>allowApp(entry.packageName)}>Allow / Whitelist App</button>
         </div>;
       })}
@@ -68,7 +70,7 @@ function ShieldLog() {
 }
 
 export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
-  const {memory,change,suggestions,hideApp,model} = useKinto();
+  const {memory,change,suggestions,hideApp,model,diagnostics,snapshot,access} = useKinto();
   const [confirm,setConfirm] = useState(false);
   const option = (key:'learning'|'brief',label:string,description:string) =>
     <button type="button" role="switch" aria-label={label} aria-checked={memory[key]}
@@ -103,9 +105,23 @@ export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
       <div className="p-4 text-sm">
         {memory.shieldMode==='free' ? 'Free filters promotions and opt-out blasts. Likely outreach stays visible with a Pro badge.' :
           'Pro also filters cold outreach and social digests. Local rules work even without Gemini Nano.'}
-        <small>Only the AURA brief changes. The last 30 blocks keep app, time and reason on this phone. Review them in AURA.</small>
+        <small>Review the last 30 blocks in AURA. Message text stays in memory. Sender exceptions use a local conversation fingerprint.</small>
       </div>
     </div>
+    <div className="ks-group">
+      <button type="button" role="switch" aria-checked={!!memory.dismissPromosSince}
+        onClick={()=>change({dismissPromosSince:memory.dismissPromosSince ? 0 : Date.now()})}>
+        <span className="grow text-left">Dismiss clear promotions in Android
+          <small>With Brief on, remove new ads with an explicit offer and opt-out footer from the notification shade. This can’t restore dismissed alerts. AI guesses alone never trigger dismissal.</small>
+        </span><span className="ks-switch"><i/></span>
+      </button>
+    </div>
+    {memory.shieldSenders.length>0 && <><h3>Allowed senders</h3>
+      <div className="ks-group">{memory.shieldSenders.map(s=>
+        <button key={s.senderKey} onClick={()=>change({shieldSenders:memory.shieldSenders.filter(e=>e.senderKey!==s.senderKey)})}>
+          <span className="grow text-left">{apps.find(a=>a.packageName===s.packageName)?.label ?? s.packageName}
+            <small>{snapshot.find(n=>n.senderKey===s.senderKey)?.title || 'Conversation · '+s.senderKey.slice(0,6)}</small>
+          </span>Remove</button>)}</div></>}
     {memory.shieldAllowed.length>0 && <><h3>Allowed through Shield</h3>
       <div className="ks-group">{memory.shieldAllowed.map(pkg=>
         <button key={pkg} onClick={()=>change({shieldAllowed:memory.shieldAllowed.filter(id=>id!==pkg)})}>
@@ -117,6 +133,18 @@ export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
       {memory.brief && <button onClick={()=>nativeOpenGrant('notifications')}>
         <span className="text-left grow">Notification access<small><BriefStatus/></small></span><ChevronRight size={16}/></button>}
     </div>
+    {memory.brief && access==='ready' && <details className="ki-diagnostics">
+      <summary>Notification diagnostics</summary>
+      <p>Current listener snapshot · counts only</p>
+      <dl>{[
+        ['Received',diagnostics.received],['Hidden',diagnostics.hidden],
+        ['System excluded',diagnostics.excluded-diagnostics.hidden],['Shielded',diagnostics.shielded],
+        ['Eligible',diagnostics.eligible],['Shown in Brief',diagnostics.displayed],
+        ['Reviewed by Nano',diagnostics.reviewed],['Awaiting review',diagnostics.pending],
+        ['Review failed',diagnostics.failures],
+      ].map(([label,count])=><div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
+      <p>The Shield log includes past alerts. Review counts overlap the feed.</p>
+    </details>}
     <p>Open AURA to ask a question or find an app. {model!=='available' && 'App search and routine learning work without the model. '}
       Kinto keeps conversations in this session only. Hiding an alert in AURA leaves the original Android notification alone.</p>
   </>;
@@ -206,7 +234,7 @@ export function IntelligenceBrief({apps,dismiss,launch,openItem}:Props) {
   function row(item:AuraBriefPriorityItem) {
     return <div key={item.id} className="ki-alert">
       <button onClick={()=>{dismiss();openItem?.(item)}}>
-        <small>{item.sourceLabel} · {item.timeLabel}</small>
+        <small>{item.sourceLabel} · {item.category} · {item.timeLabel}</small>
         {item.proPreview && <em className="ki-preview">Pro Shield Would Block</em>}
         <strong>{item.title}</strong>
         {item.summary && item.summary!==item.title && <span>{item.summary}</span>}

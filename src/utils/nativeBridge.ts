@@ -23,6 +23,8 @@ interface KintoNativeBridge {
   readRoutine?(): string;
   writeRoutine?(json: string): void;
   checkModel?(): void;
+  refreshNotifications?(): void;
+  dismissPromotion?(id:string, revision:number): void;
   updateBrief?(id: string, revision: number, value: string): void;
   /** JSON array string: [{ packageName, label }] for every launcher app. */
   getInstalledApps(): string;
@@ -833,6 +835,11 @@ export function nativeRequestDefaultHome(): void {
 }
 
 export interface NativeNotification {
+  category?: string;
+  senderKey?: string;
+  clearable?: boolean;
+  canOpen?: boolean;
+  firstSeen?: number;
   revision?: number;
   hidden?: boolean;
   analysis?: import('./kintoAIBridge').KintoParsedResult;

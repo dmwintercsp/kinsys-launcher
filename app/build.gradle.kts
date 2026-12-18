@@ -21,8 +21,8 @@ android {
         minSdk = 29
         targetSdk = 35
         manifestPlaceholders["launcherLabel"] = "@string/app_name"
-        versionCode = 21
-        versionName = "1.9.0"
+        versionCode = 22
+        versionName = "1.10.0"
     }
 
     if (providers.gradleProperty("arcTest").orNull == "true") {

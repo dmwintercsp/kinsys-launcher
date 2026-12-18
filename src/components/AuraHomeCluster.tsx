@@ -130,9 +130,9 @@ export function AuraHomeCluster({
   });
 
   // Resolve 4 Pinned Anchors from Inner Ring apps & N strictly deduplicated live-context items
-  const {suggestions, memory} = useKinto();
-  const pinnedAnchors = useMemo(() => resolvePinnedAnchors(config, apps, 4, isNativeShell() ? suggestions.map(s => s.app.id) : undefined, memory.hidden).map(anchor =>
-    isNativeShell() ? { ...anchor, actionPill: `Open ${anchor.app.label}` } : anchor), [config, apps, suggestions, memory.hidden]);
+  const {memory} = useKinto();
+  const pinnedAnchors = useMemo(() => resolvePinnedAnchors(config, apps, 4, undefined, memory.hidden).map(anchor =>
+    isNativeShell() ? { ...anchor, actionPill: `Open ${anchor.app.label}` } : anchor), [config, apps, memory.hidden]);
   const pinnedAnchorIds = useMemo(() => pinnedAnchors.map((a) => a.app.id), [pinnedAnchors]);
   const contextSatellites = useMemo(
     () =>

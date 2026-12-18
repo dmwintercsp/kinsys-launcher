@@ -749,8 +749,15 @@ class KintoNativeBridge(
     }
 
     @JavascriptInterface fun openSmartNotification(id: String, revision: Long): Boolean =
-        isNotificationAccessGranted() && KintoNotificationListener.current(id, revision) &&
-            KintoNotificationListener.openIntent(id, context)
+        isNotificationAccessGranted() && KintoNotificationListener.openIntent(id, context, revision)
+
+    @JavascriptInterface fun refreshNotifications() {
+        if (isNotificationAccessGranted()) KintoNotificationListener.refresh()
+    }
+
+    @JavascriptInterface fun dismissPromotion(id: String, revision: Long) {
+        if (isNotificationAccessGranted()) KintoNotificationListener.dismissPromotion(id, revision)
+    }
 
     @JavascriptInterface fun updateBrief(id: String, revision: Long, value: String) =
         KintoNotificationListener.updateBrief(id, revision, value)

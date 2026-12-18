@@ -1,4 +1,4 @@
-import {readShield, type ShieldPreferences, type BriefNotice, urgentAction} from './solicitationShield';
+import {readShield, type ShieldPreferences, type BriefNotice, priorityOf} from './solicitationShield';
 import type { InstalledApp } from '../types/launcher';
 import type { NativeNotification } from './nativeBridge';
 import type { AuraBriefPriorityItem } from './auraOrbital';
@@ -90,14 +90,15 @@ export function rankBrief(notices: BriefNotice[], suggestions: Suggestion[], now
     if (n.hidden) continue;
     const ai = n.analysis;
     const contextual = suggestions.some(s => s.app.packageName === n.packageName);
-    const title = ai && !/unknown|unclassified/i.test(ai.headline) ? ai.headline : n.title || n.appLabel;
+    const {category,score,action} = priorityOf(n,now,contextual);
+    const title = ai && ai.classification!=='GENERAL' && !/unknown|unclassified/i.test(ai.headline) ? ai.headline : n.title || n.appLabel;
     const item: AuraBriefPriorityItem = {
       id: n.id, appId: n.packageName, sourcePackage:n.packageName, sourceLabel:n.appLabel,
-      notificationId:n.id, title, summary:ai?.summary || n.text, emoji:'',
-      category:n.appLabel, timeLabel:new Date(n.postedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),
-      actionLabel:'Open notification', actionToast:n.appLabel, classification:ai?.classification,
+      notificationId:n.id, notificationRevision:n.revision, title, summary:ai?.classification==='GENERAL' ? n.text : ai?.summary || n.text, emoji:'',
+      category, timeLabel:new Date(n.postedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),
+      actionLabel:action?.actionType==='OPEN_NOTIFICATION' ? action.label : n.canOpen===false ? 'Open app' : 'Open notification', actionToast:n.appLabel, classification:ai?.classification,
       proPreview:n.proPreview,
-      priorityScore:urgentAction(n,now)?.score ?? (n.proPreview ? 5 : Math.min(70,(ai?.priorityScore ?? 45) + (contextual ? 5 : 0))),
+      priorityScore:score,
     };
     (ai?.classification === 'SHIELDED' ? filtered : priority).push(item);
   }
