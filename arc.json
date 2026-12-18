@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.arc",
-  "versionCode": 21,
-  "versionName": "1.9.0",
-  "size": 19153551,
-  "sha256": "c0cc415244e8bf38dfafe9b79f852cffda30b51bf9a40d4ca4e0039b325daa84",
+  "versionCode": 22,
+  "versionName": "1.10.0",
+  "size": 19202523,
+  "sha256": "7b1af7df55b869998b7406fcecb7e0c5e93dda8290956050e94cc9ab8d53c5a0",
   "parts": 7,
-  "notes": "Solicitation Shield filters promos locally. Try Pro in AURA or Kinto Intelligence for outreach and digests. Review blocked alerts and allow apps from the Shield log. Assign ✨ AURA Smart Slice in Arc → Slices to copy a code, open an urgent alert or bring up the brief."
+  "notes": "AURA now ranks active alerts immediately, even during Nano review. Missed calls and security alerts outrank device status. Four Home shortcuts stay stable. Shield combines reposts and supports conversation exceptions. Kinto Intelligence adds local diagnostics and optional Android dismissal for clear promotions, off by default."
 }
