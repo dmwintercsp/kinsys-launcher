@@ -3,6 +3,8 @@ import {ArrowUp, ChevronDown, ChevronRight, EyeOff, ShieldCheck, Sparkles, X} fr
 import type { InstalledApp } from '../types/launcher';
 import type { AuraBriefPriorityItem } from '../utils/auraOrbital';
 import {nativeAiDownload, nativeAiGenerate, nativeOpenGrant} from '../utils/nativeBridge';
+import {findAlertAnswers} from '../utils/intelligence';
+import {nanoFailure} from '../utils/nanoReview';
 import {auditKey} from '../utils/solicitationShield';
 import {useKinto} from './useIntelligence';
 import {AppIconGlyph} from './AppIconGlyph';
@@ -29,7 +31,7 @@ function BriefStatus() {
   if (access === 'checking') return <>Checking notification access…</>;
   if (!count) return diagnostics.shielded ? <>{diagnostics.shielded} active alerts filtered by Shield.</> :
     <>No eligible notifications in the current feed.</>;
-  if (failed) return <>{count} shown · {diagnostics.failures} using original text</>;
+  if (failed) return <>{count} shown · {summarized} reviewed by Nano · Local rules active</>;
   if (model !== 'available') return <>{count} shown · Local rules</>;
   return <>{count} active · {summarized} reviewed by Nano{busy ? ' · Updating…' : ''}</>;
 }
@@ -70,7 +72,7 @@ function ShieldLog() {
 }
 
 export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
-  const {memory,change,suggestions,hideApp,model,diagnostics,snapshot,access} = useKinto();
+  const {memory,change,suggestions,hideApp,model,diagnostics,snapshot,access,nanoIssue,testNano,testing,testResult,paused} = useKinto();
   const [confirm,setConfirm] = useState(false);
   const option = (key:'learning'|'brief',label:string,description:string) =>
     <button type="button" role="switch" aria-label={label} aria-checked={memory[key]}
@@ -129,7 +131,12 @@ export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
     <h3>On-device AI</h3>
     <div className="ks-group">
       <ModelStatus/>
-      {option('brief','Notification brief','Show up to 12 recent active notifications. Gemini Nano can summarize and group them when available.')}
+      {model==='available' && <button disabled={testing} onClick={testNano}>
+        <span className="grow text-left">{testing ? 'Testing Nano…' : 'Test Gemini Nano'}
+          <small role="status">{testResult || 'Run a short generation test on this phone without any alert text.'}</small>
+          {nanoIssue && <small>Last review · {nanoIssue}{paused && ' · Automatic retries paused'}</small>}
+        </span><Sparkles size={16}/></button>}
+      {option('brief','Notification brief','Show up to 12 recent active notifications. Nano can identify urgent messages, upcoming events and outreach.')}
       {memory.brief && <button onClick={()=>nativeOpenGrant('notifications')}>
         <span className="text-left grow">Notification access<small><BriefStatus/></small></span><ChevronRight size={16}/></button>}
     </div>
@@ -156,9 +163,9 @@ type Props = {
   launch: (app:InstalledApp) => void;
   openItem?: (item:AuraBriefPriorityItem) => void;
 };
-type Turn = {question:string; answer:string};
+type Turn = {question:string; answer:string; matches?:{id:string; revision?:number}[]};
 
-function Ask({apps,launch}:Pick<Props,'apps'|'launch'>) {
+function Ask({apps,launch,openItem}:Pick<Props,'apps'|'launch'|'openItem'>) {
   const {model,suggestions,count,access,memory,priority} = useKinto();
   const [query,setQuery] = useState('');
   const [turns,setTurns] = useState<Turn[]>([]);
@@ -179,13 +186,18 @@ function Ask({apps,launch}:Pick<Props,'apps'|'launch'>) {
     setWorking(true);
     setQuery('');
     let answer = '';
+    const found=findAlertAnswers(question,priority);
+    if (found) {
+      const matches=memory.brief && access==='ready' ? found.map(i=>({id:i.id,revision:i.notificationRevision})) : [];
+      answer=!memory.brief ? 'Your brief is off.' : access!=='ready' ? 'Notification access is unavailable.' :
+        matches.length ? 'From your current Brief' : 'No matching alert in the current Brief.';
+      setTurns(old=>[...old.slice(-3),{question,answer,matches}]);
+      setWorking(false);
+      return;
+    }
     if (/^(what.*next|why.*suggest|what.*routine)/i.test(question)) {
       answer = suggestions.map(s=>s.app.label+' · '+s.reason).join('\n') ||
         (memory.learning ? 'I haven’t seen a repeatable pattern yet.' : 'Learning is paused.');
-    } else if (/^(what.*(attention|urgent|missed|notifications)|show.*brief)/i.test(question)) {
-      answer = !memory.brief ? 'Your brief is off.' : access!=='ready' ? 'I can’t check notifications right now.' :
-        priority.length ? priority.slice(0,3).map(item=>item.sourceLabel+' · '+item.title).join('\n') :
-          'There are no unfiltered alerts in the current feed.';
     } else if (model !== 'available') {
       answer = 'Gemini Nano isn’t ready. You can still type an app name to find it or ask “What’s next?”';
     } else {
@@ -200,13 +212,19 @@ function Ask({apps,launch}:Pick<Props,'apps'|'launch'>) {
           'Conversation: '+JSON.stringify(turns.slice(-2)),
           'Question: '+question,
         ].join('\n'))).trim().slice(0,1200) || 'No answer was returned.';
-      } catch { answer = 'Gemini Nano couldn’t answer this time. Try again when the phone is idle.'; }
+      } catch (error) { answer = nanoFailure(error); }
     }
     setTurns(old=>[...old.slice(-3),{question,answer}]);
     setWorking(false);
   }
   return <>
-    {turns.map(({question,answer},i)=><div className="ki-turn" key={i}><b>{question}</b><p>{answer}</p></div>)}
+    {turns.map(({question,answer,matches},i)=><div className="ki-turn" key={i}><b>{question}</b><p>{answer}</p>
+      {matches?.map(({id,revision})=>{
+        const item=priority.find(n=>n.id===id && n.notificationRevision===revision && !n.proPreview);
+        return item ? <button className="ki-find" key={id} onClick={()=>openItem?.(item)}>
+          <span>{item.sourceLabel} · {item.category}<small>{item.title}</small></span>
+          <em className="ki-do">{item.actionLabel}</em></button> : <small key={id}>Alert no longer active</small>;
+      })}</div>)}
     {working && <p role="status">Thinking on device…</p>}
     {matches.map(app=><button key={app.id} className="ki-find" onClick={()=>launch(app)}>
       <AppIconGlyph app={app} size={26}/>Open {app.label}<ChevronRight size={15}/></button>)}
@@ -220,7 +238,9 @@ function Ask({apps,launch}:Pick<Props,'apps'|'launch'>) {
 }
 
 export function IntelligenceBrief({apps,dismiss,launch,openItem}:Props) {
-  const {suggestions,priority,hideNotice,access,memory} = useKinto();
+  const {suggestions,priority,hideNotice,access,memory,focus,focusedNotice,clearFocus} = useKinto();
+  const detail=useRef<HTMLDivElement>(null);
+  useEffect(()=>{ if (focus) detail.current?.scrollIntoView({block:'nearest'}); },[focus]);
   useEffect(()=>{
     const close = (e:Event) => { e.preventDefault();e.stopImmediatePropagation();dismiss(); };
     window.addEventListener('kinsys-back',close,true);
@@ -238,6 +258,7 @@ export function IntelligenceBrief({apps,dismiss,launch,openItem}:Props) {
         {item.proPreview && <em className="ki-preview">Pro Shield Would Block</em>}
         <strong>{item.title}</strong>
         {item.summary && item.summary!==item.title && <span>{item.summary}</span>}
+        <em className="ki-do">{item.actionLabel}</em>
       </button>
       <button aria-label={'Hide from brief · '+item.sourceLabel} onClick={()=>hideNotice(item.id)}><X size={15}/></button>
     </div>;
@@ -245,6 +266,12 @@ export function IntelligenceBrief({apps,dismiss,launch,openItem}:Props) {
   return <div className="ki-scrim" onPointerDown={e=>{e.stopPropagation();if (e.target===e.currentTarget) dismiss()}}>
     <section role="dialog" aria-label="AURA" data-testid="aura-brief-popover" className="ki-sheet sensu-scroll">
       <header><Sparkles size={19}/>AURA<button aria-label="Close AURA" onClick={dismiss}><X size={18}/></button></header>
+      {focus && <div ref={detail} className="ki-focus" role="status">
+        <small>{focus.reason}</small>
+        {focusedNotice && <><h3>{focusedNotice.appLabel}</h3>
+          <strong>{focusedNotice.title}</strong><p>{focusedNotice.text}</p></>}
+        <button className="ki-link" onClick={clearFocus}>Back to Brief</button>
+      </div>}
       <ModelStatus/>
       <ShieldLog/>
       {suggestions.length>0 && <><h3>Likely next</h3>
@@ -256,7 +283,7 @@ export function IntelligenceBrief({apps,dismiss,launch,openItem}:Props) {
       <div className="ki-feed" data-testid="aura-brief-items">
         {priority.map(row)}
       </div>
-      <Ask apps={apps} launch={go}/>
+      <Ask apps={apps} launch={go} openItem={item=>{dismiss();openItem?.(item)}}/>
     </section>
   </div>;
 }

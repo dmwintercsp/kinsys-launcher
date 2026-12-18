@@ -771,7 +771,7 @@ class KintoNativeBridge(
     /**
      * Opens the exact conversation/event a captured notification came
      * from, via its retained PendingIntent. False when it is gone —
-     * the web layer then falls back to launching the source app.
+     * the web layer can display the alert in the Brief.
      */
     @JavascriptInterface
     fun openNotification(id: String): Boolean =

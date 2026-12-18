@@ -907,7 +907,7 @@ export function AndroidPhoneStage({
             } else if (runtime.assistantOpen) {
               onSetAssistantOpen(false);
             }
-            showToast('Back');
+            setToastMessage(null);
             break;
           case 'quick-settings':
             showToast(

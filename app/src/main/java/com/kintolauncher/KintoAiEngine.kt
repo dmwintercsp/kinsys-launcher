@@ -1,5 +1,6 @@
 package com.kintolauncher
 
+import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
@@ -84,12 +85,19 @@ object KintoAiEngine {
     fun generateAsync(prompt: String, onResult: (Result<String>) -> Unit) {
         scope.launch {
             try {
-                val response = withTimeout(45_000L) { inference.withLock { client().generateContent(prompt) } }
-                val text = response.candidates.firstOrNull()?.text
-                    ?: throw IllegalStateException("The on-device model returned an empty response.")
+                val response = inference.withLock { withTimeout(45_000L) { client().generateContent(prompt) } }
+                val text = response.candidates.firstOrNull()?.text?.takeIf { it.isNotBlank() }
+                    ?: throw IllegalStateException("NANO_EMPTY")
                 onResult(Result.success(text))
             } catch (e: Throwable) {
-                onResult(Result.failure(Exception(e.message ?: "On-device AI failed.")))
+                // Never forward model inputs or exception text containing notification data.
+                val code = when (e) {
+                    is GenAiException -> "MLKIT ${e.errorCode} AICORE ${e.aiCoreErrorCode}"
+                    is kotlinx.coroutines.TimeoutCancellationException -> "NANO_TIMEOUT"
+                    is LinkageError -> "NANO_LINK"
+                    else -> if (e.message == "NANO_EMPTY") "NANO_EMPTY" else "NANO_FAILED"
+                }
+                onResult(Result.failure(Exception(code)))
             }
         }
     }

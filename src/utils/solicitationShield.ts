@@ -78,7 +78,7 @@ export function mergeShieldLog(previous:ShieldEntry[], blocked:ShieldEntry[]) {
 }
 
 const content = (n:NativeNotification) => (n.title+' '+n.text).normalize('NFKC').replace(/\s+/g,' ').trim();
-const reasons = ['Opt-out footer','Promotion','Fundraising','Carrier offer','Shortcode campaign','Outreach or digest','On-device review'];
+const reasons = ['Opt-out footer','Promotion','Fundraising','Carrier offer','Shortcode campaign','Outreach or digest','On-device review','App engagement reminder'];
 const free = [
   /\b(?:unsubscribe|reply\s+["']?stop|text\s+stop|stop\s+to\s+(?:opt[ -]?out|end|cancel|quit|unsubscribe)|opt[ -]?out\s+by\s+replying)\b/i,
   /(?:\d+(?:\.\d+)?\s*)?%\s*off\b|\b(?:flash sale|promo code|coupon code|shop now|limited[- ]time (?:offer|deal)|claim your (?:reward|prize)|exclusive deal|get your (?:kid|teen) a \$\d+ bonus)\b/i,
@@ -86,6 +86,7 @@ const free = [
   /\b(?:carrier|wireless|mobile|unlimited (?:data|plan)|verizon|t-mobile|at&t)\b.{0,75}\b(?:upgrade (?:now|today|your (?:phone|device|plan))|free (?:phone|line|upgrade)|special offer|save \$|deal today|add (?:a |a new )?(?:wireless )?line)/i,
   /\btext\s+[a-z]{2,14}\s+to\s+\d{5,6}\b/i,
 ];
+const reengagement = /\b(?:your comeback starts (?:now|today)|we miss you|it.s been (?:about )?\d+ (?:days|weeks|months) since your last (?:check-in|visit|workout)|come back (?:and|to) (?:earn|claim|collect|shop))\b/i;
 const semantic = [
   /\b(?:came across|impressed by|reviewed|saw|found)\b.{0,45}\b(?:profile|background|resume|experience)\b.{0,110}\b(?:role|opportunity|opening|hiring|position|fit|chat|connect|call)\b/i,
   /\b(?:open to |recruiting for |hiring for |great fit for |reach(?:ing)? out about (?:a )?)(?:[\w-]+ ){0,4}(?:opportunit(?:y|ies)|role|position|opening|career move)\b/i,
@@ -105,6 +106,7 @@ function decision(n:NativeNotification):{reason:ShieldReason;detail:string}|null
   if (hit>=0) return {reason:'FREE_KEYWORD',detail:reasons[hit]};
   if (/^\d{5,6}\b/.test(n.title) && /\b(?:deals?|sale|claim|redeem|campaign|donate|vote|boost your plan)\b/i.test(n.text))
     return {reason:'FREE_KEYWORD',detail:reasons[4]};
+  if (n.category!=='msg' && reengagement.test(text)) return {reason:'PRO_SEMANTIC',detail:'App engagement reminder'};
   if (semantic.some(r=>r.test(text))) return {reason:'PRO_SEMANTIC',detail:reasons[5]};
   if (n.analysis?.classification==='SHIELDED') return {reason:'PRO_SEMANTIC',detail:reasons[6]};
   return null;
@@ -177,7 +179,7 @@ const missed = /\bmissed (?:voice |video |phone )?call\b/i;
 const door = /\b(?:motion detected|(?:person|someone|new face|visitor) (?:detected|at (?:the )?.{0,20}door)|doorbell (?:rang|pressed)|alarm triggered)\b/i;
 const finance = /\b(?:transaction|withdrawal|deposit|transfer|payment (?:due|received|declined)|card (?:used|declined)|purchase approved|account balance)\b/i;
 const delivery = /\b(?:out for delivery|ready for (?:pick[- ]?up|collection)|track (?:your )?(?:order|package)|package (?:arrived|delivered))\b/i;
-const event = /\b(?:starts? (?:in \d+ min(?:ute)?s?|now|soon)|meeting in \d+ min|join (?:your )?(?:meeting|call)|event starting)\b/i;
+const event = /\b(?:starts? in \d+ min(?:ute)?s?|(?:meeting|appointment|event|class|call|webinar|conference|interview|reservation) starts? (?:now|soon)|meeting in \d+ min|join (?:your )?(?:meeting|call)|event starting)\b/i;
 const urgent = /\b(?:urgent|asap|please (?:call|respond|reply) (?:me )?(?:now|immediately)|need (?:you|a reply) (?:right )?now)\b/i;
 
 function protectedAlert(n:NativeNotification,text:string) {
@@ -208,14 +210,17 @@ export function priorityOf(n:BriefNotice, now:number, preferred=false) {
     ? ranked(pickup?'Pickup':'Verification',pickup?80:100,pickup?'Copy PIN':'Copy OTP',code)
     : ranked('Expired code',1);
   if (threat.test(text) || n.category==='alarm') return ranked('Security',100,'Open Alert');
-  if (missed.test(text) || n.category==='missed_call') return ranked('Missed call',90,'Missed Call');
-  if (door.test(text)) return ranked('Home security',90,'Open Alert');
-  if (event.test(text) || n.category==='event') return ranked('Calendar',85,'Open Event');
+  if (missed.test(text) || n.category==='missed_call') return ranked('Missed call',age>4*3600000 ? 72 : 90,'Missed Call');
+  if (door.test(text)) return age > 60*60000 ? ranked('Earlier activity',25) : ranked('Home security',90,'Open Alert');
+  if (event.test(text) || n.category==='event' || ai?.classification==='UPCOMING_EVENT') {
+    const minutes = text.match(/\bin (\d+) min/i);
+    const fresh = age <= (minutes ? Number(minutes[1])+30 : 120)*60000;
+    return fresh ? ranked('Calendar',85,'Open Event') : ranked('Earlier event',25);
+  }
   if (delivery.test(text)) return ranked('Delivery',80,'Track Order');
   if (finance.test(text)) return ranked('Account',70);
   if (statusUpdate(n)) return ranked('Device status',10);
   if (urgent.test(text) || (ai?.classification==='URGENT_REPLY' && ai.priorityScore>=80)) return ranked('Urgent',95,'Open Alert');
-  if (ai?.classification==='UPCOMING_EVENT') return ranked('Calendar',85,'Open Event');
   if (ai?.classification==='DELIVERY') return ranked('Delivery',80,'Track Order');
   if (n.category==='msg' || /messag|sms|chat|signal|whatsapp/i.test(n.packageName)) return ranked('Message',70);
   return ranked('Update',30);

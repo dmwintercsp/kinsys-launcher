@@ -1,5 +1,7 @@
 package com.kintolauncher
 
+import android.app.ActivityOptions
+import android.os.Build
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -204,18 +206,31 @@ class KintoNotificationListener : NotificationListenerService() {
             return array.toString()
         }
 
-        /**
-         * Fires the retained intent for a captured notification, opening
-         * the exact conversation/event. False when the intent is gone
-         * (notification dismissed, app updated, device rebooted).
-         */
+        // API 36 MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE = 4.
+        // Keep compileSdk 35. Never grant ALLOW_ALWAYS to another app.
+        fun senderMode(sdk: Int): Int = if (sdk >= 36) 4 else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+
+        @Suppress("WrongConstant")
+        fun launchOptions(): ActivityOptions {
+            val options = ActivityOptions.makeBasic()
+            if (Build.VERSION.SDK_INT >= 34) {
+                options.pendingIntentBackgroundActivityStartMode = senderMode(Build.VERSION.SDK_INT)
+            }
+            return options
+        }
+
+        // True means Android accepted the request. It cannot confirm the destination.
         fun openIntent(id: String, context: Context, rev: Long? = null): Boolean {
             val intent = synchronized(recent) {
                 if (rev != null && !current(id, rev)) return false
                 intents[id]?.takeIf { it.isActivity }
             } ?: return false
             return try {
-                intent.send(context, 0, null)
+                // Only a user release/tap invokes this method. Android 14+ requires
+                // sender opt-in to use the visible launcher's start privileges.
+                if (Build.VERSION.SDK_INT >= 34) {
+                    intent.send(context, 0, null, null, null, null, launchOptions().toBundle())
+                } else intent.send(context, 0, null)
                 true
             } catch (e: PendingIntent.CanceledException) {
                 synchronized(recent) { if (intents[id] == intent) intents.remove(id) }

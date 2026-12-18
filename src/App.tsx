@@ -15,7 +15,6 @@ import {
   isNativeShell,
   nativeCloseArcOverlay,
   nativeGetShizukuStatus,
-  nativeLaunch,
   nativeLaunchApp,
   nativeLockScreen,
   nativeMediaCommand,
@@ -490,7 +489,7 @@ export default function App() {
   const intelligence = useIntelligence(installedApps, runtime.isPlaying, ARC_MODE, runtime.assistantOpen, mobileSheetOpen);
   const infomaticStore = useMemo(() => isNativeShell()
     ? {...previewStore, priorityItems:intelligence.priority.filter(item=>!item.proPreview &&
-        item.category!=='Device status' && item.category!=='Expired code')} : previewStore,
+        !['Device status','Expired code','Earlier activity','Earlier event'].includes(item.category))} : previewStore,
     [previewStore, intelligence.priority]);
   const topAuraItem = useMemo(() => getTopPriorityItem(infomaticStore), [infomaticStore]);
 
@@ -849,33 +848,32 @@ export default function App() {
     }));
   };
 
-  // Brief taps open the EXACT conversation/event the item came from:
-  // the notification's own retained intent first, then the source app,
-  // then the previous app-resolution path (design preview).
-  /**
-   * Orb drop on a pinned anchor or context satellite: act on it.
-   * Satellites that mirror a live notification open that exact
-   * conversation/event; everything else launches the target app.
-   */
-  const handleAuraDropConfirm = (
-    target: import('./utils/auraOrbital').AuraDropTarget
-  ) => {
-    if (target.notificationId && intelligence.openAlert(target.notificationId,target.notificationRevision)) return;
-    if (target.sourcePackage) {
-      if (nativeLaunch(target.sourcePackage)) intelligence.learn(target.sourcePackage);
-      else showShizukuStatusPill('Notification no longer available');
+  const revealAlert = () => {
+    setMobileSheetOpen(false);
+    setDrawerOpen(false);
+    setActiveApp(null);
+    setRuntime(prev=>({...prev,assistantOpen:true}));
+  };
+  useEffect(()=>{
+    window.addEventListener('kinsys-show-alert',revealAlert);
+    return ()=>window.removeEventListener('kinsys-show-alert',revealAlert);
+  },[]);
+
+  const handleAuraDropConfirm = (target:import('./utils/auraOrbital').AuraDropTarget) => {
+    if (target.notificationId) {
+      if (!intelligence.useAlert(target.notificationId,target.notificationRevision,target.actionPill)) revealAlert();
       return;
     }
+    if (target.sourcePackage) {revealAlert();return;}
     handleLaunchApp(target.app);
   };
 
-  const handleOpenBriefItem = (item: AuraBriefPriorityItem) => {
-    if (item.notificationId && intelligence.openAlert(item.notificationId,item.notificationRevision)) return;
-    if (item.sourcePackage) {
-      if (nativeLaunch(item.sourcePackage)) intelligence.learn(item.sourcePackage);
-      else showShizukuStatusPill('Notification no longer available');
+  const handleOpenBriefItem = (item:AuraBriefPriorityItem) => {
+    if (item.notificationId) {
+      if (!intelligence.useAlert(item.notificationId,item.notificationRevision,item.actionLabel)) revealAlert();
       return;
     }
+    if (item.sourcePackage) {revealAlert();return;}
     const targetApp = appsByIdMap.get(item.appId);
     if (targetApp) handleLaunchApp(targetApp);
   };
@@ -990,6 +988,7 @@ export default function App() {
       }}
       onSetScreenLocked={handleSetScreenLocked}
       onSetAssistantOpen={(open) => {
+        if (!open) intelligence.clearFocus();
         if (open) setMobileSheetOpen(false);
         setRuntime((prev) => ({ ...prev, assistantOpen: open }));
       }}

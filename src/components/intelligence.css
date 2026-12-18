@@ -46,3 +46,8 @@
 .ki-diagnostics dl {margin-block:10px}
 .ki-diagnostics dl div {display:flex;justify-content:space-between;padding:5px 0}
 .ki-diagnostics dd {font-variant-numeric:tabular-nums;color:#a5eadb}
+.ki-focus{margin:12px 0;padding:14px 16px;border:1px solid #84dfd532;background:#84dfd50c;border-radius:18px;overflow-wrap:anywhere}
+.ki-focus p{font-size:14px;white-space:pre-wrap;margin-top:5px}
+.ki-focus h3{margin-top:9px;color:#abebde}
+.ki-do{font-size:12px;line-height:1.7;color:#a5eadb;font-style:normal;font-weight:550;margin-left:auto;white-space:nowrap}
+.ki-turn .ki-find{overflow-wrap:anywhere;justify-content:space-between}

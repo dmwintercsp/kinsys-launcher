@@ -2,7 +2,8 @@ import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useS
 import type {InstalledApp} from '../types/launcher';
 import {getKintoNative, isNativeShell, nativeGetAiStatus, nativeGetGrantStatus,
   nativeGetRecentNotifications, type NativeAiStatus, type NativeNotification} from '../utils/nativeBridge';
-import {parseIncomingOnDevice} from '../utils/kintoAIBridge';
+import {nativeAiGenerate} from '../utils/nativeBridge';
+import {nanoFailure,readReview,reviewPrompt} from '../utils/nanoReview';
 import {noticeKey, predict, rankBrief, readMemory, recordLaunch, type Routine} from '../utils/intelligence';
 import {activeBrief, allowShieldApp, filterBrief, mergeShieldLog, allowShieldSender, canDismissPromo, priorityOf, type ShieldEntry,
   type SmartSliceAction} from '../utils/solicitationShield';
@@ -23,6 +24,11 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
   const [sampledAt, setSampledAt] = useState(Date.now);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [nanoIssue,setNanoIssue] = useState('');
+  const [testResult,setTestResult] = useState('');
+  const [testing,setTesting] = useState(false);
+  const [retryAt,setRetryAt] = useState(0);
+  const streak = useRef(0);
   const pending = useRef(false);
   const failures = useRef(new Map<string,number>());
   const active = isNativeShell() && (overlay ? open : visible);
@@ -138,32 +144,52 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
       getKintoNative()?.dismissPromotion?.(n.id,n.revision!);
   },[blocked,snapshot,memory.shieldMode,persist]);
 
+  async function testNano() {
+    if (testing) return;
+    setTesting(true);
+    setTestResult('');
+    try {
+      const result=await nativeAiGenerate('Return the English word READY in uppercase on a single line. Do not add any other words.');
+      setTestResult(/^ready[.!]?$/i.test(result.trim().replace(/[*"`]/g,'')) ?
+        'Passed · Nano generated the expected answer' : 'Nano responded, but missed the test instruction');
+      failures.current.clear();
+      streak.current=0;
+      setRetryAt(0);
+      setNanoIssue('');
+    } catch (error) {
+      setTestResult(nanoFailure(error));
+    } finally {setTesting(false)}
+  }
+
   // One on-device pass supplies both the semantic Free preview and Pro decision.
   // Never send obvious blasts or authentication codes to the language model.
   useEffect(()=>{
     const live = new Set(snapshot.map(noticeKey));
     for (const key of failures.current.keys()) if (!live.has(key)) failures.current.delete(key);
     setFailed(review.some(n=>failures.current.has(noticeKey(n))));
-    if (!active || model!=='available' || pending.current || !memory.brief) return;
+    if (!active || overlay || testing || model!=='available' || pending.current || !memory.brief ||
+        Date.now()<retryAt) return;
     const item = review.filter(n=>(failures.current.get(noticeKey(n)) ?? 0)<Date.now())
       .sort((a,b)=>priorityOf(b,sampledAt).score-priorityOf(a,sampledAt).score)[0];
     if (!item) return;
     pending.current=true;
     setBusy(true);
-    const text = item.text || item.title;
-    void parseIncomingOnDevice({
-      source:/messag|sms|chat/i.test(item.packageName) ? 'sms' : 'notification',
-      text, sender:item.title || item.appLabel, shieldTier:'pro',
-    },text,true).then(({parsed})=>{
+    void nativeAiGenerate(reviewPrompt(item)).then(raw=>{
+      const parsed=readReview(raw,item);
+      streak.current=0;
+      setNanoIssue('');
       if (!load().brief) return;
       getKintoNative()?.updateBrief?.(item.id,item.revision!,JSON.stringify(parsed));
       failures.current.delete(noticeKey(item));
       setSnapshot(list=>list.map(n=>noticeKey(n)===noticeKey(item) ? {...n,analysis:parsed} : n));
-    }).catch(()=>{
+    }).catch(error=>{
+      setNanoIssue(nanoFailure(error));
+      // Back off globally instead of hammering a device that rejects every prompt.
+      if (++streak.current>=2) setRetryAt(Date.now()+Math.min(900000,60000*2**Math.min(4,streak.current-2)));
       failures.current.set(noticeKey(item),Date.now()+120000);
       setFailed(true);
     }).finally(()=>{pending.current=false;setBusy(false)});
-  }, [snapshot,review,active,model,memory.brief,busy,sampledAt]);
+  }, [snapshot,review,active,model,memory.brief,busy,sampledAt,overlay,testing,retryAt]);
 
   // The same deterministic ranking drives every surface, even during inference.
   const suggestions = useMemo(() => predict(memory,apps,playing,now), [memory,apps,playing,now]);
@@ -180,33 +206,56 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
   });
   const allowApp = (pkg:string) => persist(allowShieldApp(load(),pkg));
   const allowSender = (entry:ShieldEntry) => persist(allowShieldSender(load(),entry));
-  const openAlert = (id:string, revision?:number) => {
-    const original = notices.find(n=>n.id===id && n.revision===revision);
-    if (!original || revision==null || !load().brief) return false;
-    // Delivery of a PendingIntent does not prove that the target was shown.
-    // Only the source app, Android, or an explicit user dismissal removes it.
-    if (!getKintoNative()?.openSmartNotification?.(id,revision)) return false;
-    learn(original.packageName);
-    return true;
+  // Retain only the identity of a failed handoff. Resolve text from the
+  // current eligible snapshot, so a dismissed or replaced message never leaks.
+  const [focus,setFocus] = useState<{id:string; revision?:number; reason:string}|null>(null);
+  const watch = useRef<number|undefined>(undefined);
+  useEffect(()=>{
+    const cancel = () => window.clearTimeout(watch.current);
+    const events=['kinsys-pause','kinsys-home','kinsys-back','pointerdown'];
+    events.forEach(event=>window.addEventListener(event,cancel,true));
+    return ()=>{cancel();events.forEach(event=>window.removeEventListener(event,cancel,true))};
+  },[]);
+  const useAlert = (id:string, revision?:number, label?:string) => {
+    window.clearTimeout(watch.current);
+    setFocus(null);
+    const fallback = (reason:string) => {
+      setFocus({id,revision,reason});
+      return false;
+    };
+    const prefs=load();
+    const current=nativeGetRecentNotifications().find(n=>n.id===id && n.revision===revision);
+    const live=current && prefs.brief && filterBrief([current],prefs).eligible[0];
+    if (!live || revision==null) return fallback('This alert changed or was removed.');
+    const {action}=priorityOf(live,Date.now());
+    try {
+      const bridge=getKintoNative();
+      if (label==='Copy OTP' || label==='Copy PIN') {
+        if (action?.actionType!=='COPY_CODE' || action.label!==label)
+          return fallback('This code is no longer current.');
+        return bridge?.copySmartCode?.(id,revision,action.payload) || fallback('Couldn’t copy this code.');
+      }
+      if (live.canOpen===false) return fallback('This app provided no direct link.');
+      if (!bridge?.openSmartNotification?.(id,revision)) return fallback('The direct link is unavailable.');
+      // Sending an intent is not a confirmed launch. Never train on an attempt.
+      // Staying on Home after a send is a useful failure signal. Overlay windows
+      // do not receive the Home lifecycle, so don't infer failure there.
+      if (!overlay) watch.current=window.setTimeout(()=>{
+        setFocus({id,revision,reason:'Android kept Kinto on screen. Here’s the alert.'});
+        window.dispatchEvent(new Event('kinsys-show-alert'));
+      },1400);
+      return true;
+    } catch { return fallback('Couldn’t use this alert.'); }
   };
   const executeSmartSlice = (action:SmartSliceAction):boolean => {
-    if (action.actionType==='OPEN_BRIEF') return false;
-    const original = notices.find(n=>n.id===action.id);
-    const latest = load();
-    if (!latest.brief || original?.revision==null) return false;
-    // Recheck against the listener on release. Never silently substitute
-    // a different alert if another message arrived under the same key.
-    const current = nativeGetRecentNotifications().find(n=>noticeKey(n)===noticeKey(original));
-    if (!current) return false;
-    const live = activeBrief(filterBrief([current],latest).eligible).smartSliceAction;
-    if (live.actionType!==action.actionType || live.payload!==action.payload ||
-        live.sourcePackage!==action.sourcePackage) return false;
-    const bridge = getKintoNative();
-    try {
-      if (action.actionType==='COPY_CODE') return !!bridge?.copySmartCode?.(action.id,original.revision,action.payload);
-      return openAlert(action.payload,original.revision);
-    } catch { return false; }
+    if (action.actionType==='OPEN_BRIEF') {setFocus(null);return false;}
+    const original=notices.find(n=>n.id===action.id && n.packageName===action.sourcePackage);
+    if (!original) return false;
+    const check=priorityOf(original,Date.now()).action;
+    if (!check || check.actionType!==action.actionType || check.payload!==action.payload) return false;
+    return useAlert(action.id,original.revision,action.label);
   };
+  const focusedNotice=focus && eligible.find(n=>n.id===focus.id && n.revision===focus.revision);
   const diagnostics = {
     received:snapshot.length, hidden:snapshot.filter(n=>n.hidden).length,
     shielded:blocked.length, eligible:eligible.length, displayed:notices.length,
@@ -215,7 +264,8 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
     failures:review.filter(n=>failures.current.has(noticeKey(n))).length,
     pending:review.filter(n=>!failures.current.has(noticeKey(n))).length,
   };
-  return {diagnostics,openAlert,allowSender,shieldedEntries:memory.shieldedEntries,allowApp,smartSliceAction,executeSmartSlice,snapshot,
+  return {diagnostics,useAlert,focus,focusedNotice,clearFocus:()=>setFocus(null),allowSender,shieldedEntries:memory.shieldedEntries,allowApp,smartSliceAction,executeSmartSlice,snapshot,
+    nanoIssue,testNano,testResult,testing,paused:retryAt>Date.now(),
     memory,change,learn,hideApp,suggestions,priority,filtered,hideNotice,model,check,access,busy,failed,
     checkingAlerts:review.length>0 && (busy || model==='checking'),
     count:notices.length, summarized:notices.filter(n=>n.analysis).length};

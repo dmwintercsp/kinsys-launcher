@@ -350,7 +350,7 @@ export function resolveContextSatellites(
       id: liveItem ? `sat-${liveItem.id}` : `sat-${slot.contextType}`,
       contextType: resolvedType,
       contextLabel: liveItem?.sourcePackage
-        ? (/messag|sms|chat/i.test(liveItem.sourcePackage) ? 'Message' : 'Notification')
+        ? (liveItem.category || 'Notification')
         : liveItem ? liveItem.category : slot.contextLabel,
       detailLine: liveItem ? liveItem.title : slot.detailLine,
       app: picked,

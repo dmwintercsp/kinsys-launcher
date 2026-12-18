@@ -13,6 +13,35 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class IntelligenceTest {
+    @Test public void notificationLaunchUsesSenderOptionsAndOnlyAllowsVisibleOnModernAndroid() {
+        var listener = KintoNotificationListener.Companion;
+        assertEquals(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+            listener.launchOptions().getPendingIntentBackgroundActivityStartMode());
+        assertEquals(4, listener.senderMode(36));
+    }
+
+    @Test public void userSelectionSendsOnlyTheExactNotificationIntent() throws Exception {
+        var controller = Robolectric.buildService(KintoNotificationListener.class).create();
+        var listener = controller.get();
+        var cache = KintoNotificationListener.Companion;
+        try {
+            listener.onListenerConnected();
+            var target = android.app.PendingIntent.getActivity(listener, 1,
+                new android.content.Intent("test.VIEW_ALERT").setData(android.net.Uri.parse("test://item/38")),
+                android.app.PendingIntent.FLAG_IMMUTABLE);
+            var n = new Notification.Builder(listener, "test").setContentTitle("Test").setContentIntent(target).build();
+            var sbn = new StatusBarNotification("android","android",1,null,1000,0,0,n,android.os.Process.myUserHandle(),1L);
+            listener.onNotificationPosted(sbn);
+            long rev = new JSONArray(cache.recentAsJson()).getJSONObject(0).getLong("revision");
+            assertFalse(cache.openIntent(sbn.getKey(),listener,rev-1));
+            assertTrue(cache.openIntent(sbn.getKey(),listener,rev));
+            var intent = org.robolectric.Shadows.shadowOf(listener.getApplication()).getNextStartedActivity();
+            assertEquals("test://item/38",intent.getDataString());
+            cache.updateBrief(sbn.getKey(),rev,"hide");
+            assertFalse(cache.openIntent(sbn.getKey(),listener,rev));
+        } finally {controller.destroy();}
+    }
+
     @Test public void settingsAndResetsAreVisibleAcrossBothWindows() {
         var app = org.robolectric.RuntimeEnvironment.getApplication();
         var home = new KintoNativeBridge(app, js -> kotlin.Unit.INSTANCE);

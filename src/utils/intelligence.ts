@@ -96,7 +96,9 @@ export function rankBrief(notices: BriefNotice[], suggestions: Suggestion[], now
       id: n.id, appId: n.packageName, sourcePackage:n.packageName, sourceLabel:n.appLabel,
       notificationId:n.id, notificationRevision:n.revision, title, summary:ai?.classification==='GENERAL' ? n.text : ai?.summary || n.text, emoji:'',
       category, timeLabel:new Date(n.postedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),
-      actionLabel:action?.actionType==='OPEN_NOTIFICATION' ? action.label : n.canOpen===false ? 'Open app' : 'Open notification', actionToast:n.appLabel, classification:ai?.classification,
+      actionLabel:action?.label ?? (n.canOpen===false ? 'Read alert' :
+        category==='Message' ? 'Open message' : category==='Account' ? 'View activity' : 'Open notification'),
+      actionToast:n.appLabel, classification:ai?.classification,
       proPreview:n.proPreview,
       priorityScore:score,
     };
@@ -104,4 +106,23 @@ export function rankBrief(notices: BriefNotice[], suggestions: Suggestion[], now
   }
   priority.sort((a,b) => b.priorityScore! - a.priorityScore!);
   return { priority, filtered };
+}
+
+// Match questions against eligible live cards only. The answer contains references
+// for tappable actions, never generated URLs, packages or clipboard contents.
+export function findAlertAnswers(question:string, items:AuraBriefPriorityItem[]) {
+  const q=question.trim().toLowerCase();
+  const category = /\b(missed calls?|called me|call back|who called)\b/.test(q) ? ['Missed call']
+    : /\b(packages?|orders?|deliver(?:y|ies)|pick[ -]?up|shipments?)\b/.test(q) ? ['Delivery','Pickup']
+    : /\b(otp|2fa|verification code|login code|passcode)\b/.test(q) ? ['Verification']
+    : /\b(doorbell|front door|motion|visitors?)\b/.test(q) ? ['Home security','Earlier activity']
+    : /\b(events?|meetings?|appointments?|calendar)\b/.test(q) ? ['Calendar']
+    : /\b(texts?|messages?|repl(?:y|ies))\b/.test(q) ? ['Message','Urgent']
+    : null;
+  const active=items.filter(i=>!i.proPreview);
+  const app=active.filter(i=>i.sourceLabel && i.sourceLabel.length>=3 && q.includes(i.sourceLabel.toLowerCase()));
+  const match=category ? active.filter(i=>category.includes(i.category)) :
+    /\b(alerts?|notifications?|attention|urgent|missed|brief)\b/.test(q) ? active : null;
+  if (!match) return null;
+  return (app.length ? match.filter(i=>app.includes(i)) : match).slice(0,3);
 }

@@ -134,7 +134,7 @@ export function AuraHomeCluster({
   const pinnedAnchors = useMemo(() => resolvePinnedAnchors(config, apps, 4, undefined, memory.hidden).map(anchor =>
     isNativeShell() ? { ...anchor, actionPill: `Open ${anchor.app.label}` } : anchor), [config, apps, memory.hidden]);
   const pinnedAnchorIds = useMemo(() => pinnedAnchors.map((a) => a.app.id), [pinnedAnchors]);
-  const contextSatellites = useMemo(
+  const liveSatellites = useMemo(
     () =>
       resolveContextSatellites(
         pinnedAnchorIds,
@@ -144,6 +144,11 @@ export function AuraHomeCluster({
       ),
     [pinnedAnchorIds, apps, resolvedContextCount, infomaticStore.priorityItems]
   );
+  // Hold the visible targets stable through the return animation, even if
+  // Nano finishes or Android reposts a notification during the gesture.
+  const frozen = useRef(liveSatellites);
+  if (morphPhase==='idle' && !isHolding) frozen.current=liveSatellites;
+  const contextSatellites = frozen.current;
   const contextSatellitesRef = useRef(contextSatellites);
   contextSatellitesRef.current = contextSatellites;
 
@@ -477,7 +482,11 @@ export function AuraHomeCluster({
     const dist = Math.hypot(e.clientX - st.downX, e.clientY - st.downY);
 
     if (st.bloomed) {
-      const committedTarget = snappedTarget;
+      // A final pointermove can be coalesced before React renders.
+      const committedTarget = findMagneticSnapTarget({
+        x: Math.max(-136, Math.min(136, e.clientX-st.downX)),
+        y: Math.max(-210, Math.min(36, e.clientY-st.downY)),
+      }, dropTargets).target;
       startReverseCollapse();
       if (committedTarget) {
         triggerTactileFeedback('confirm', config.hapticsEnabled);
