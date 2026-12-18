@@ -192,8 +192,8 @@ export function SettingsPage({page, config:c, update, apps, navigate, reset, chi
     </>}
     {page==='drawer' && <>
       <div className="ks-group">{toggle('showCategories','Category filters')}{toggle('showRecent','Recent apps')}
-        {toggle('showFavorites','Favorites')}</div>
-      <p>People, Clipboard, Compass and Weather are always available below the app list.</p>
+        {toggle('showFavorites','Favorites')}{toggle('drawerRelease','Release to launch')}</div>
+      <p>Hold an app for shortcuts and pins. With release to launch on, slide inward from the alphabet onto an app and lift to open it.</p>
       {c.showFavorites && <>
         <h3>Favorites</h3><p>Choose up to {MAX_RING1_APPS} apps. These also come first in the Arc Apps ring.</p>
         <AppPicker apps={apps} ids={c.ring1AppIds} max={MAX_RING1_APPS} change={ring1AppIds=>update({ring1AppIds})}/>

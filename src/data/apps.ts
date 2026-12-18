@@ -309,6 +309,7 @@ export const DEFAULT_LAUNCHER_CONFIG: LauncherConfig = {
   showMedia: true,
   showFavorites: true,
   showRecent: true,
+  drawerRelease: false,
   showCategories: true,
   clock12: false,
 

@@ -1,7 +1,7 @@
 import {sanitizeParsedGeminiPayload, type KintoClassification} from './kintoAIBridge';
 import type {NativeNotification} from './nativeBridge';
 
-// Model output can influence ranking, never a destination, code or device command.
+// Nano may rank existing navigation options. It cannot supply a URL, code or device command.
 const labels:Record<string,KintoClassification> = {
   GENERAL:'GENERAL', PROMO:'SHIELDED', SHIELDED:'SHIELDED', URGENT:'URGENT_REPLY',
   URGENT_REPLY:'URGENT_REPLY', EVENT:'UPCOMING_EVENT', UPCOMING_EVENT:'UPCOMING_EVENT', DELIVERY:'DELIVERY',
@@ -12,6 +12,7 @@ export function reviewPrompt(n:NativeNotification) {
     'Return only one label. PROMO for ads, cold recruiting or sales, engagement nudges or social digests.',
     'URGENT for a personal request needing immediate attention. EVENT for a scheduled event.',
     'DELIVERY for a shipment or pickup. GENERAL for everything else or uncertainty.',
+    ...(n.links?.length ? ['Optionally append a space and one matching navigation index from '+JSON.stringify(n.links.slice(0,5))] : []),
     'Content: '+JSON.stringify([n.title.slice(0,100),n.text.slice(0,460)]),
   ].join('\n');
 }
@@ -22,10 +23,14 @@ export function readReview(raw:string,n:NativeNotification) {
     catch { throw new Error('NANO_FORMAT'); }
   }
   token=token.replace(/^(?:label|classification)\s*:\s*/i,'').replace(/^[*"`']+|[*"`'.]+$/g,'').trim().toUpperCase();
+  const choice=token.match(/^([A-Z_]+) (\d{1,2})$/);
+  const selected=choice && n.links?.find(l=>l.index===Number(choice[2]));
+  if(choice && selected) token=choice[1];
   if (!Object.hasOwn(labels,token)) throw new Error('NANO_FORMAT');
   const classification=labels[token];
-  return sanitizeParsedGeminiPayload({classification,priorityScore:classification==='URGENT_REPLY'?90:undefined,
+  const parsed=sanitizeParsedGeminiPayload({classification,priorityScore:classification==='URGENT_REPLY'?90:undefined,
     headline:n.title || n.appLabel,summary:n.text},{source:'notification',text:n.text,sender:n.title});
+  return selected ? {...parsed,suggestedLink:selected.index} : parsed;
 }
 
 export function nanoFailure(error:unknown) {

@@ -17,7 +17,7 @@ import {
   type AuraDropTarget,
   type ShieldTier,
   buildAuraDropTargets,
-  findMagneticSnapTarget,
+  resolveOrbDrag,
   resolveContextSatellites,
   resolvePinnedAnchors,
   type AuraBriefPriorityItem,
@@ -113,6 +113,7 @@ export function AuraHomeCluster({
   const pillIconRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const pillLabelRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  const center=useRef({x:0,y:0});
   const pointerStateRef = useRef<{
     active: boolean;
     pointerId: number | null;
@@ -380,6 +381,7 @@ export function AuraHomeCluster({
 
   const handleOrbPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.stopPropagation();
+    if (pointerStateRef.current.active) return;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -401,6 +403,8 @@ export function AuraHomeCluster({
       setCapturedOrigins([]);
     }
 
+    const bounds=e.currentTarget.parentElement!.getBoundingClientRect();
+    center.current={x:bounds.left+bounds.width/2,y:bounds.top+bounds.height/2};
     pointerStateRef.current = {
       active: true,
       pointerId: e.pointerId,
@@ -434,7 +438,7 @@ export function AuraHomeCluster({
 
   const handleOrbPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const st = pointerStateRef.current;
-    if (!st.active) return;
+    if (!st.active || e.pointerId!==st.pointerId) return;
 
     const rawDx = e.clientX - st.downX;
     const rawDy = e.clientY - st.downY;
@@ -448,12 +452,8 @@ export function AuraHomeCluster({
       return;
     }
 
-    const clampedOffset = {
-      x: Math.max(-136, Math.min(136, rawDx)),
-      y: Math.max(-210, Math.min(36, rawDy)),
-    };
-
-    const snap = findMagneticSnapTarget(clampedOffset, dropTargets);
+    const snap=resolveOrbDrag({x:rawDx,y:rawDy},
+      {x:e.clientX-center.current.x,y:e.clientY-center.current.y},dropTargets);
     setDragOffset(snap.snappedOffset);
     setSnappedTarget(snap.target);
 
@@ -468,7 +468,7 @@ export function AuraHomeCluster({
 
   const handleOrbPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const st = pointerStateRef.current;
-    if (!st.active) return;
+    if (!st.active || e.pointerId!==st.pointerId) return;
     e.stopPropagation();
 
     try {
@@ -483,10 +483,8 @@ export function AuraHomeCluster({
 
     if (st.bloomed) {
       // A final pointermove can be coalesced before React renders.
-      const committedTarget = findMagneticSnapTarget({
-        x: Math.max(-136, Math.min(136, e.clientX-st.downX)),
-        y: Math.max(-210, Math.min(36, e.clientY-st.downY)),
-      }, dropTargets).target;
+      const committedTarget=resolveOrbDrag({x:e.clientX-st.downX,y:e.clientY-st.downY},
+        {x:e.clientX-center.current.x,y:e.clientY-center.current.y},dropTargets).target;
       startReverseCollapse();
       if (committedTarget) {
         triggerTactileFeedback('confirm', config.hapticsEnabled);
@@ -524,7 +522,7 @@ export function AuraHomeCluster({
 
   // Clamp the floating 3-word AI action pill horizontally so it never clips off the phone edge
   const pillX = isNativeShell() ? 0 : Math.max(-82, Math.min(82, dragOffset.x));
-  const pillY = isNativeShell() ? -237 : dragOffset.y - 68;
+  const pillY = isNativeShell() ? -255 : dragOffset.y - 68;
 
   return (
     <>
@@ -772,6 +770,9 @@ export function AuraHomeCluster({
                 <Sparkles size={11} style={{ color: auraCore }} className="shrink-0" aria-hidden="true" />
                 <span className="text-[11px] font-semibold tracking-tight text-white">
                   {snappedTarget.actionPill}
+                  {snappedTarget.kind==='satellite' && <span className="block text-center text-[10px] max-w-[210px] truncate text-cyan-100 font-normal">
+                    {snappedTarget.label}{snappedTarget.subtitle && snappedTarget.subtitle!==snappedTarget.label ? ' · '+snappedTarget.subtitle : ''}
+                  </span>}
                 </span>
               </div>
             </div>

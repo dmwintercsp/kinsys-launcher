@@ -24,7 +24,6 @@ interface KintoNativeBridge {
   writeRoutine?(json: string): void;
   checkModel?(): void;
   refreshNotifications?(): void;
-  dismissPromotion?(id:string, revision:number): void;
   updateBrief?(id: string, revision: number, value: string): void;
   /** JSON array string: [{ packageName, label }] for every launcher app. */
   getInstalledApps(): string;
@@ -35,6 +34,12 @@ interface KintoNativeBridge {
   edgeReadText?(): string;
   edgeCopyText?(text: string): boolean;
   copySmartCode?(id: string, revision: number, code: string): boolean;
+  openAlertLink?(id:string,revision:number,index:number):boolean;
+  sendAlertReply?(id:string,revision:number,text:string):boolean;
+  shadeHistory?():string;
+  appShortcuts?(pkg:string):string;
+  launchShortcut?(pkg:string,id:string):boolean;
+  drawerSearchAction?(kind:string):boolean;
   openSmartNotification?(id: string, revision: number): boolean;
   edgePeople?(): string;
   edgePerson?(id: string, mode: 'remove' | 'dial' | 'message'): boolean;
@@ -835,6 +840,8 @@ export function nativeRequestDefaultHome(): void {
 }
 
 export interface NativeNotification {
+  links?: import('./alertActions').Link[];
+  canReply?: boolean;
   category?: string;
   senderKey?: string;
   clearable?: boolean;

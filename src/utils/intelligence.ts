@@ -1,3 +1,4 @@
+import {describeAlert} from './alertActions';
 import {readShield, type ShieldPreferences, type BriefNotice, priorityOf} from './solicitationShield';
 import type { InstalledApp } from '../types/launcher';
 import type { NativeNotification } from './nativeBridge';
@@ -92,12 +93,12 @@ export function rankBrief(notices: BriefNotice[], suggestions: Suggestion[], now
     const contextual = suggestions.some(s => s.app.packageName === n.packageName);
     const {category,score,action} = priorityOf(n,now,contextual);
     const title = ai && ai.classification!=='GENERAL' && !/unknown|unclassified/i.test(ai.headline) ? ai.headline : n.title || n.appLabel;
+    const choice=describeAlert(n,category,action?.label);
     const item: AuraBriefPriorityItem = {
       id: n.id, appId: n.packageName, sourcePackage:n.packageName, sourceLabel:n.appLabel,
       notificationId:n.id, notificationRevision:n.revision, title, summary:ai?.classification==='GENERAL' ? n.text : ai?.summary || n.text, emoji:'',
       category, timeLabel:new Date(n.postedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),
-      actionLabel:action?.label ?? (n.canOpen===false ? 'Read alert' :
-        category==='Message' ? 'Open message' : category==='Account' ? 'View activity' : 'Open notification'),
+      actionLabel:choice.label,linkIndex:choice.linkIndex,
       actionToast:n.appLabel, classification:ai?.classification,
       proPreview:n.proPreview,
       priorityScore:score,

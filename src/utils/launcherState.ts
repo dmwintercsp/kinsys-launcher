@@ -310,6 +310,7 @@ export function sanitizeStoredConfig(raw: unknown): LauncherConfig {
     showMedia: typeof obj.showMedia === 'boolean' ? obj.showMedia : DEFAULT_LAUNCHER_CONFIG.showMedia,
     showFavorites: typeof obj.showFavorites === 'boolean' ? obj.showFavorites : DEFAULT_LAUNCHER_CONFIG.showFavorites,
     showRecent: typeof obj.showRecent === 'boolean' ? obj.showRecent : DEFAULT_LAUNCHER_CONFIG.showRecent,
+    drawerRelease: obj.drawerRelease === true,
     showCategories: typeof obj.showCategories === 'boolean' ? obj.showCategories : DEFAULT_LAUNCHER_CONFIG.showCategories,
     clock12: typeof obj.clock12 === 'boolean' ? obj.clock12 : DEFAULT_LAUNCHER_CONFIG.clock12,
     handedness:

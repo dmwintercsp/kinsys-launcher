@@ -51,5 +51,10 @@ if __name__ == '__main__':
     parser.add_argument('checkout', type=Path)
     parser.add_argument('notes')
     parser.add_argument('--chunk-bytes', type=int, default=0)
+    parser.add_argument('--preview', action='store_true')
     args = parser.parse_args()
+    if args.preview:
+        PACKAGE = 'com.kintolauncher.kinsys.preview'
+        CERT = 'f4629c31964e2bb08478325592126f684761ed1afa648eac052e5146ba4919ad'
+        args.checkout = args.checkout / 'preview'
     stage(args.apk, args.checkout, args.notes, args.chunk_bytes)

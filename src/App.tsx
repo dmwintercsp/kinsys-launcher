@@ -861,7 +861,7 @@ export default function App() {
 
   const handleAuraDropConfirm = (target:import('./utils/auraOrbital').AuraDropTarget) => {
     if (target.notificationId) {
-      if (!intelligence.useAlert(target.notificationId,target.notificationRevision,target.actionPill)) revealAlert();
+      if (!intelligence.useAlert(target.notificationId,target.notificationRevision,target.actionPill,target.linkIndex)) revealAlert();
       return;
     }
     if (target.sourcePackage) {revealAlert();return;}
@@ -870,7 +870,7 @@ export default function App() {
 
   const handleOpenBriefItem = (item:AuraBriefPriorityItem) => {
     if (item.notificationId) {
-      if (!intelligence.useAlert(item.notificationId,item.notificationRevision,item.actionLabel)) revealAlert();
+      if (!intelligence.useAlert(item.notificationId,item.notificationRevision,item.actionLabel,item.linkIndex)) revealAlert();
       return;
     }
     if (item.sourcePackage) {revealAlert();return;}

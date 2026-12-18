@@ -5,7 +5,7 @@ import {getKintoNative, isNativeShell, nativeGetAiStatus, nativeGetGrantStatus,
 import {nativeAiGenerate} from '../utils/nativeBridge';
 import {nanoFailure,readReview,reviewPrompt} from '../utils/nanoReview';
 import {noticeKey, predict, rankBrief, readMemory, recordLaunch, type Routine} from '../utils/intelligence';
-import {activeBrief, allowShieldApp, filterBrief, mergeShieldLog, allowShieldSender, canDismissPromo, priorityOf, type ShieldEntry,
+import {activeBrief, allowShieldApp, filterBrief, mergeShieldLog, allowShieldSender, readShield, priorityOf, type ShieldEntry,
   type SmartSliceAction} from '../utils/solicitationShield';
 
 const tick = 'kinto.routine.changed';
@@ -100,7 +100,7 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
     setSampledAt(Date.now());
   }, []);
   useEffect(() => {
-    if (!isNativeShell() || !memory.brief || (!overlay && !visible && !memory.dismissPromosSince)) {
+    if (!isNativeShell() || !memory.brief || (!overlay && !visible)) {
       setSnapshot([]);
       failures.current.clear();
       setFailed(false);
@@ -139,9 +139,7 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
       !latest.shieldSenders.some(s=>s.packageName===e.packageName && s.senderKey===e.senderKey));
     const next = mergeShieldLog(latest.shieldedEntries,liveBlocks);
     if (next!==latest.shieldedEntries) persist({...latest,shieldedEntries:next});
-    if (!latest.dismissPromosSince) return;
-    for (const n of snapshot) if (canDismissPromo(n,latest,Date.now()))
-      getKintoNative()?.dismissPromotion?.(n.id,n.revision!);
+
   },[blocked,snapshot,memory.shieldMode,persist]);
 
   async function testNano() {
@@ -216,10 +214,12 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
     events.forEach(event=>window.addEventListener(event,cancel,true));
     return ()=>{cancel();events.forEach(event=>window.removeEventListener(event,cancel,true))};
   },[]);
-  const useAlert = (id:string, revision?:number, label?:string) => {
+  const [outcome,setOutcome]=useState('');
+  const useAlert = (id:string, revision?:number, label?:string, linkIndex?:number) => {
     window.clearTimeout(watch.current);
     setFocus(null);
     const fallback = (reason:string) => {
+      setOutcome(reason);
       setFocus({id,revision,reason});
       return false;
     };
@@ -233,14 +233,24 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
       if (label==='Copy OTP' || label==='Copy PIN') {
         if (action?.actionType!=='COPY_CODE' || action.label!==label)
           return fallback('This code is no longer current.');
-        return bridge?.copySmartCode?.(id,revision,action.payload) || fallback('Couldn’t copy this code.');
+        if (!bridge?.copySmartCode?.(id,revision,action.payload)) return fallback('Couldn’t copy this code.');
+        setOutcome('Code copied');
+        return true;
       }
-      if (live.canOpen===false) return fallback('This app provided no direct link.');
-      if (!bridge?.openSmartNotification?.(id,revision)) return fallback('The direct link is unavailable.');
+      if (linkIndex!=null) {
+        if (!live.links?.some(l=>l.index===linkIndex) || !bridge?.openAlertLink?.(id,revision,linkIndex))
+          return fallback('This action is no longer available.');
+        setOutcome('Android accepted the app action');
+      } else {
+        if (live.canOpen===false) return fallback('This app provided no direct link.');
+        if (!bridge?.openSmartNotification?.(id,revision)) return fallback('The direct link is unavailable.');
+        setOutcome('Android accepted the notification link');
+      }
       // Sending an intent is not a confirmed launch. Never train on an attempt.
       // Staying on Home after a send is a useful failure signal. Overlay windows
       // do not receive the Home lifecycle, so don't infer failure there.
       if (!overlay) watch.current=window.setTimeout(()=>{
+        setOutcome('Android kept Kinto on screen');
         setFocus({id,revision,reason:'Android kept Kinto on screen. Here’s the alert.'});
         window.dispatchEvent(new Event('kinsys-show-alert'));
       },1400);
@@ -253,7 +263,7 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
     if (!original) return false;
     const check=priorityOf(original,Date.now()).action;
     if (!check || check.actionType!==action.actionType || check.payload!==action.payload) return false;
-    return useAlert(action.id,original.revision,action.label);
+    return useAlert(action.id,original.revision,action.label,action.linkIndex);
   };
   const focusedNotice=focus && eligible.find(n=>n.id===focus.id && n.revision===focus.revision);
   const diagnostics = {
@@ -264,7 +274,13 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
     failures:review.filter(n=>failures.current.has(noticeKey(n))).length,
     pending:review.filter(n=>!failures.current.has(noticeKey(n))).length,
   };
-  return {diagnostics,useAlert,focus,focusedNotice,clearFocus:()=>setFocus(null),allowSender,shieldedEntries:memory.shieldedEntries,allowApp,smartSliceAction,executeSmartSlice,snapshot,
+  const shieldedEntries=useMemo(()=>{
+    try {
+      const entries=JSON.parse(getKintoNative()?.shadeHistory?.() ?? '[]');
+      return mergeShieldLog(memory.shieldedEntries,readShield({...memory,shieldedEntries:entries}).shieldedEntries);
+    } catch { return memory.shieldedEntries; }
+  },[memory,snapshot,sampledAt]);
+  return {diagnostics,outcome,useAlert,focus,focusedNotice,clearFocus:()=>setFocus(null),allowSender,shieldedEntries,allowApp,smartSliceAction,executeSmartSlice,snapshot,
     nanoIssue,testNano,testResult,testing,paused:retryAt>Date.now(),
     memory,change,learn,hideApp,suggestions,priority,filtered,hideNotice,model,check,access,busy,failed,
     checkingAlerts:review.length>0 && (busy || model==='checking'),

@@ -17,6 +17,9 @@ import java.util.concurrent.Executors
 import javax.net.ssl.HttpsURLConnection
 
 private const val ARC_ID = "com.kintolauncher.kinsys.arc"
+private const val PREVIEW_ID = "com.kintolauncher.kinsys.preview"
+private const val PREVIEW_SIGNER = "f4629c31964e2bb08478325592126f684761ed1afa648eac052e5146ba4919ad"
+private fun supported(pkg:String) = pkg==ARC_ID || pkg==PREVIEW_ID
 private const val ROOT = "https://raw.githubusercontent.com/dmwintercsp/kinsys-launcher/kinsys-updates/"
 private const val PERIOD = 12 * 60 * 60 * 1000L
 private const val MAX_SIZE = 96L * 1024 * 1024
@@ -24,7 +27,7 @@ private const val SIGNER = "b9aeb68c31d7e24ff244a25b332d9b98d6f60730993b937d2229
 
 private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 
-internal class ArcRelease(json: JSONObject) {
+internal class ArcRelease @JvmOverloads constructor(json: JSONObject, private val expected:String = ARC_ID) {
     val name = json.getString("versionName")
     val code = json.getLong("versionCode")
     val size = json.getLong("size")
@@ -33,7 +36,7 @@ internal class ArcRelease(json: JSONObject) {
     val parts = json.getInt("parts")
 
     init {
-        require(json.getString("package") == ARC_ID)
+        require(supported(expected) && json.getString("package") == expected)
         require(name.matches(Regex("[0-9]{1,6}([.][0-9]{1,6}){2}")))
         require(code in 1..Int.MAX_VALUE && size in 1..MAX_SIZE && parts in 1..128)
         require(hash.matches(Regex("[a-f0-9]{64}")) && notes.length <= 1800)
@@ -46,14 +49,14 @@ internal class ArcRelease(json: JSONObject) {
     }
 
     fun accepts(packageId: String?, version: String?, build: Long, installed: Long) =
-        packageId == ARC_ID && version == name && build == code && build > installed
+        packageId == expected && version == name && build == code && build > installed
 
     fun matches(installed: PackageInfo, apk: PackageInfo): Boolean {
         fun signer(info: PackageInfo) = info.signingInfo?.apkContentsSigners?.singleOrNull()
         val cert = signer(installed) ?: return false
-        return installed.packageName == ARC_ID &&
+        return installed.packageName == expected &&
             accepts(apk.packageName, apk.versionName, apk.longVersionCode, installed.longVersionCode) &&
-            cert == signer(apk) && MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).hex() == SIGNER
+            cert == signer(apk) && MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).hex() == (if (expected==PREVIEW_ID) PREVIEW_SIGNER else SIGNER)
     }
 }
 
@@ -87,7 +90,7 @@ object KintoUpdates {
     private fun idle() { phase = if (release == null) "idle" else "available" }
 
     private fun request(path: String, read: (InputStream) -> Unit) {
-        val connection = URL(ROOT + path).openConnection() as HttpsURLConnection
+        val connection = URL(ROOT + (if (current?.packageName==PREVIEW_ID) "preview/" else "") + path).openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 12000
@@ -115,12 +118,12 @@ object KintoUpdates {
     }
 
     fun resume(c: Context, refresh: () -> Unit) {
-        if (c.packageName != ARC_ID) return
+        if (!supported(c.packageName)) return
         worker.execute {
             val p = prefs(c)
             if (current == null) {
-                current = c.packageManager.getPackageInfo(ARC_ID, PackageManager.GET_SIGNING_CERTIFICATES)
-                val cached = runCatching { ArcRelease(JSONObject(p.getString("release", "")!!)) }.getOrNull()
+                current = c.packageManager.getPackageInfo(c.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                val cached = runCatching { ArcRelease(JSONObject(p.getString("release", "")!!),c.packageName) }.getOrNull()
                 release = cached?.takeIf { it.code > current!!.longVersionCode }
                 val keep = release?.let { target(c, it) }
                 File(c.cacheDir, "verified-updates").listFiles()?.filter { it != keep }?.forEach { it.delete() }
@@ -139,7 +142,7 @@ object KintoUpdates {
     }
 
     fun state(c: Context): String {
-        if (c.packageName != ARC_ID) return "{}"
+        if (!supported(c.packageName)) return "{}"
         val p = prefs(c)
         val r = release
         return JSONObject().put("version", current?.versionName).put("phase", phase)
@@ -158,7 +161,7 @@ object KintoUpdates {
             val data = java.io.ByteArrayOutputStream()
             request("arc.json") { copyBounded(it, data, 16384) {} }
             val raw = data.toString("UTF-8")
-            val r = ArcRelease(JSONObject(raw))
+            val r = ArcRelease(JSONObject(raw),c.packageName)
             val old = release
             val installed = requireNotNull(current).longVersionCode
             require(r.code >= installed && r.code >= (old?.code ?: 0))
@@ -210,7 +213,7 @@ object KintoUpdates {
     }
 
     fun action(a: MainActivity, action: String) {
-        if (a.packageName != ARC_ID) return
+        if (!supported(a.packageName)) return
         val c = a.applicationContext
         when (action) {
             "autoOn", "autoOff" -> prefs(c).edit().putBoolean("auto", action == "autoOn").apply()
@@ -238,9 +241,9 @@ object KintoUpdates {
                     try {
                         check(a.hasWindowFocus() && !a.isFinishing && !a.isDestroyed)
                         if (!allowed(a)) {
-                            a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$ARC_ID")))
+                            a.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${a.packageName}")))
                         } else if (action == "install") {
-                            val uri = FileProvider.getUriForFile(a, "$ARC_ID.updates", file)
+                            val uri = FileProvider.getUriForFile(a, "${a.packageName}.updates", file)
                             a.startActivity(Intent(Intent.ACTION_VIEW)
                                 .setDataAndType(uri, "application/vnd.android.package-archive")
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))

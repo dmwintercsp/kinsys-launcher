@@ -703,3 +703,15 @@ html[data-native] .drawer-heading { padding-top: 12px; }
   .drawer-heading { padding-block: 4px; }
   .drawer-search { padding-bottom: 6px; }
 }
+
+.app-drawer { container: drawer / size; }
+.drawer-grid { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:2px 14px; }
+@container drawer (min-width:600px) {
+  .drawer-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+.drawer-grid > div { position:relative; padding-inline-start:21px; }
+.drawer-initial { position:absolute; left:4px; top:20px; color:#a2e6df; font:600 11px/1.5 system-ui; }
+.drawer-initial.start:before { content:""; position:absolute; top:-20px; left:0; width:32px; height:1px; background:#b8e4ef2b; }
+.drawer-results:not(:empty) { display:grid; gap:4px; padding:8px 12px; background:#a8d7ec0c; border-radius:18px; font-size:14px; }
+.drawer-results button { min-height:44px; text-align:left; color:#c7f6fb; min-width:0; }
+.drawer-results small { display:block; color:#9eacbf; }

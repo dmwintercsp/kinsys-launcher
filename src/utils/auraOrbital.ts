@@ -30,6 +30,7 @@ export interface AuraContextSatellite {
    *  retained-notification link so a drop can open the exact item. */
   notificationId?: string;
   notificationRevision?: number;
+  linkIndex?: number;
   sourcePackage?: string;
 }
 
@@ -45,6 +46,7 @@ export interface AuraDropTarget {
   /** Live-notification link for satellite targets (see satellite). */
   notificationId?: string;
   notificationRevision?: number;
+  linkIndex?: number;
   sourcePackage?: string;
 }
 
@@ -81,6 +83,7 @@ export interface AuraBriefPriorityItem {
    *  reopen the exact conversation/event via its retained intent. */
   notificationId?: string;
   notificationRevision?: number;
+  linkIndex?: number;
   sourcePackage?: string;
 }
 
@@ -360,7 +363,7 @@ export function resolveContextSatellites(
       orbitRadiusPx: slot.orbitRadiusPx,
       actionPill: liveItem?.sourcePackage ? (liveItem.notificationRevision!=null && liveItem.actionLabel || 'Open notification') : liveItem?.actionLabel || slot.actionPill,
       notificationId: liveItem?.notificationId,
-      notificationRevision: liveItem?.notificationRevision,
+      notificationRevision: liveItem?.notificationRevision, linkIndex:liveItem?.linkIndex,
       sourcePackage: liveItem?.sourcePackage,
     });
   }
@@ -390,16 +393,27 @@ export function buildAuraDropTargets(
       id: s.id,
       kind: 'satellite' as const,
       label: s.app.label,
-      subtitle: s.contextLabel,
+      subtitle: s.sourcePackage && !/^Copy (OTP|PIN)$/.test(s.actionPill) ? s.detailLine : s.contextLabel,
       app: s.app,
       x: s.x,
       y: s.y,
       actionPill: s.actionPill,
       notificationId: s.notificationId,
-      notificationRevision: s.notificationRevision,
+      notificationRevision: s.notificationRevision, linkIndex:s.linkIndex,
       sourcePackage: s.sourcePackage,
     })),
   ];
+}
+
+// Keep the existing pull and travel limits. A finger directly over an icon
+// takes priority when the drag began off-center on the 112px orb.
+export function resolveOrbDrag(delta:{x:number;y:number}, finger:{x:number;y:number}, targets:readonly AuraDropTarget[]) {
+  const raw={x:Math.max(-136,Math.min(136,delta.x)), y:Math.max(-210,Math.min(36,delta.y))};
+  if (Math.hypot(delta.x,delta.y)>18) {
+    const hit=findMagneticSnapTarget(finger,targets,24);
+    if(hit.target) return hit;
+  }
+  return findMagneticSnapTarget(raw,targets);
 }
 
 /**

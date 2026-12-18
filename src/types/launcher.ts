@@ -172,6 +172,7 @@ export interface LauncherConfig {
   showMedia: boolean;
   showFavorites: boolean;
   showRecent: boolean;
+  drawerRelease: boolean;
   showCategories: boolean;
   clock12: boolean;
 

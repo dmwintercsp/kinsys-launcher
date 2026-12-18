@@ -477,6 +477,46 @@ class KintoNativeBridge(
     // ------------------------------------------------------------------
 
     @JavascriptInterface fun readRoutine(): String = RoutineMemory.read(context)
+    private fun unlocked() = !context.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked
+
+    @JavascriptInterface fun openAlertLink(id:String, revision:Long, index:Int):Boolean =
+        isNotificationAccessGranted() && unlocked() && KintoNotificationListener.openLink(id,context,revision,index)
+
+    @JavascriptInterface fun sendAlertReply(id:String, revision:Long, text:String):Boolean =
+        isNotificationAccessGranted() && unlocked() && KintoNotificationListener.reply(id,revision,context,text)
+
+    @JavascriptInterface fun shadeHistory():String = NativeShield.history(context)
+
+    @JavascriptInterface fun drawerSearchAction(kind:String):Boolean = runCatching {
+        val intent = when (kind) {
+            "wifi" -> Intent(Settings.ACTION_WIFI_SETTINGS)
+            "bluetooth" -> Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
+            else -> return false
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    }.getOrDefault(false)
+
+    @JavascriptInterface fun appShortcuts(pkg:String):String = runCatching {
+        val launcher = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        if (!unlocked() || !launcher.hasShortcutHostPermission()) return "[]"
+        val query = android.content.pm.LauncherApps.ShortcutQuery().setPackage(pkg)
+            .setQueryFlags(android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
+                android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST)
+        val result = JSONArray()
+        launcher.getShortcuts(query,android.os.Process.myUserHandle()).orEmpty()
+            .filter { it.isEnabled && !it.shortLabel.isNullOrBlank() }.sortedBy { it.rank }.take(5)
+            .forEach { result.put(JSONObject().put("id",it.id).put("label",it.shortLabel.toString())) }
+        result.toString()
+    }.getOrDefault("[]")
+
+    @JavascriptInterface fun launchShortcut(pkg:String, id:String):Boolean = runCatching {
+        if (!unlocked()) return false
+        val launcher = context.getSystemService(android.content.pm.LauncherApps::class.java)
+        launcher.startShortcut(pkg,id,null,null,android.os.Process.myUserHandle())
+        true
+    }.getOrDefault(false)
+
     @JavascriptInterface fun writeRoutine(json: String) = RoutineMemory.save(context, json)
 
     @JavascriptInterface fun checkModel() {
@@ -753,10 +793,6 @@ class KintoNativeBridge(
 
     @JavascriptInterface fun refreshNotifications() {
         if (isNotificationAccessGranted()) KintoNotificationListener.refresh()
-    }
-
-    @JavascriptInterface fun dismissPromotion(id: String, revision: Long) {
-        if (isNotificationAccessGranted()) KintoNotificationListener.dismissPromotion(id, revision)
     }
 
     @JavascriptInterface fun updateBrief(id: String, revision: Long, value: String) =

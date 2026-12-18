@@ -1,15 +1,18 @@
+import {bestLink} from './alertActions';
 import type {PieSlice} from '../types/launcher';
 import type {NativeNotification} from './nativeBridge';
 
 export type ShieldMode = 'free' | 'pro';
 export type ShieldReason = 'FREE_KEYWORD' | 'PRO_SEMANTIC';
 export type ShieldEntry = {
+  dismissed?: boolean;
   senderKey?: string;
   detail?: string;
   key: string; packageName: string; appLabel: string; postedAt: number; reason: ShieldReason;
 };
 export type ShieldPreferences = {
   shieldSenders: {packageName:string; senderKey:string}[];
+  shadeOffers?: boolean;
   dismissPromosSince: number;
   shieldMode: ShieldMode; shieldAllowed: string[]; shieldedEntries: ShieldEntry[];
 };
@@ -17,6 +20,7 @@ export type BriefNotice = NativeNotification & {proPreview?: boolean};
 export type SmartSliceAction = {
   id: string; label: string; sublabel: string;
   actionType: 'COPY_CODE' | 'OPEN_NOTIFICATION' | 'OPEN_BRIEF';
+  linkIndex?: number;
   payload: string; sourcePackage?: string;
 };
 
@@ -36,11 +40,11 @@ export function readShield(data: Partial<ShieldPreferences>): ShieldPreferences 
         !/^[0-9a-f]{8}$/.test(e.key) || typeof e.appLabel !== 'string' || !Number.isFinite(e.postedAt) ||
         !['FREE_KEYWORD','PRO_SEMANTIC'].includes(e.reason)) continue;
     if (shieldSenders.some(s=>s.packageName===e.packageName && s.senderKey===e.senderKey)) continue;
-    entries.push({...(validSender(e.senderKey) ? {senderKey:e.senderKey} : {}),
+    entries.push({...(e.dismissed===true?{dismissed:true}:{}),...(validSender(e.senderKey) ? {senderKey:e.senderKey} : {}),
       ...(e.detail && reasons.includes(e.detail) ? {detail:e.detail} : {}),key:e.key, packageName:e.packageName, appLabel:e.appLabel.slice(0,80), postedAt:e.postedAt, reason:e.reason});
     if (entries.length === LOG_LIMIT) break;
   }
-  return {shieldSenders,dismissPromosSince,shieldMode:data.shieldMode === 'pro' ? 'pro' : 'free', shieldAllowed:allowed, shieldedEntries:entries};
+  return {...(data.shadeOffers===true?{shadeOffers:true}:{}),shieldSenders,dismissPromosSince,shieldMode:data.shieldMode === 'pro' ? 'pro' : 'free', shieldAllowed:allowed, shieldedEntries:entries};
 }
 
 // Shield exceptions and suggestion exclusions have different meanings. Never change launch history here.
@@ -73,7 +77,7 @@ export function mergeShieldLog(previous:ShieldEntry[], blocked:ShieldEntry[]) {
   for (const entry of blocked) seen.set(entry.key,entry);
   const next = Array.from(seen.values()).sort((a,b)=>b.postedAt-a.postedAt).slice(0,LOG_LIMIT);
   return next.every((e,i)=>e.key===previous[i]?.key && e.reason===previous[i]?.reason &&
-    e.postedAt===previous[i]?.postedAt && e.detail===previous[i]?.detail && e.senderKey===previous[i]?.senderKey) &&
+    e.dismissed===previous[i]?.dismissed && e.postedAt===previous[i]?.postedAt && e.detail===previous[i]?.detail && e.senderKey===previous[i]?.senderKey) &&
     next.length===previous.length ? previous : next;
 }
 
@@ -199,8 +203,9 @@ export function priorityOf(n:BriefNotice, now:number, preferred=false) {
   const ai = n.analysis;
   const base = {id:n.id,sourcePackage:n.packageName,sublabel:n.appLabel};
   function ranked(category:string, score:number, label?:string, payload?:string) {
-    const actionable = label && (payload || n.canOpen!==false) && age<=86400000;
-    const action:SmartSliceAction|null = actionable ? {...base,label,
+    const link = !payload && label ? bestLink(n,category) : undefined;
+    const actionable = label && (link || payload || n.canOpen!==false) && age<=86400000;
+    const action:SmartSliceAction|null = actionable ? {...base,label:link ? link.label.slice(0,14) : label,...(link?{linkIndex:link.index}:{}),
       actionType:payload ? 'COPY_CODE':'OPEN_NOTIFICATION',payload:payload ?? n.id} : null;
     const decay = Math.min(18,Math.floor(age/3600000));
     return {category,score:score===100 ? score : Math.max(0,score-decay+(preferred ? 2 : 0)),action};

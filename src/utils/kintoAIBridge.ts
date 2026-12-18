@@ -32,6 +32,7 @@ export interface KintoIncomingInput {
 }
 
 export interface KintoParsedResult {
+  suggestedLink?: number;
   classification: KintoClassification;
   shieldCategory: KintoShieldCategory;
   priorityScore: number;

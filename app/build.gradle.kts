@@ -13,6 +13,7 @@ val kinsysKeystoreProps = Properties().apply {
 }
 
 android {
+    val preview = providers.gradleProperty("kintoPreview").orNull == "true"
     namespace = "com.kintolauncher"
     compileSdk = 35
 
@@ -21,11 +22,11 @@ android {
         minSdk = 29
         targetSdk = 35
         manifestPlaceholders["launcherLabel"] = "@string/app_name"
-        versionCode = 23
-        versionName = "1.11.0"
+        versionCode = 24
+        versionName = "1.12.0"
     }
 
-    if (providers.gradleProperty("arcTest").orNull == "true") {
+    if (preview || providers.gradleProperty("arcTest").orNull == "true") {
         sourceSets.getByName("debug").manifest.srcFile("src/arcTest/AndroidManifest.xml")
         sourceSets.getByName("debug").res.srcDir("src/arcTest/res")
     }
@@ -50,9 +51,9 @@ android {
             )
         }
         debug {
-            if (providers.gradleProperty("arcTest").orNull == "true") {
-                applicationIdSuffix = ".kinsys.arc"
-                manifestPlaceholders["launcherLabel"] = "KinSys Arc Test"
+            if (preview || providers.gradleProperty("arcTest").orNull == "true") {
+                applicationIdSuffix = if (preview) ".kinsys.preview" else ".kinsys.arc"
+                manifestPlaceholders["launcherLabel"] = if (preview) "Kinto Preview" else "KinSys Arc Test"
             } else if (providers.gradleProperty("sideBySide").orNull == "true") {
                 applicationIdSuffix = ".kinsys.test"
                 manifestPlaceholders["launcherLabel"] = "KinSys Test"

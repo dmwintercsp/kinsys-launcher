@@ -37,6 +37,8 @@ class KintoNotificationListener : NotificationListenerService() {
         synchronized(recent) {
             recent.keys.retainAll(keys)
             intents.keys.retainAll(keys)
+            actions.keys.retainAll(keys)
+            dismissals.keys.retainAll(keys)
         }
         active.sortedBy { it.postTime }.forEach { capture(it, true) }
         connected = true
@@ -84,7 +86,10 @@ class KintoNotificationListener : NotificationListenerService() {
         }
 
         val contentIntent = notification.contentIntent
+        val capabilities = AlertCapabilities(sbn.packageName,notification)
         val entry = JSONObject()
+        capabilities.describe(entry)
+        entry.put("conversation",notification.shortcutId!=null || extras.containsKey(Notification.EXTRA_MESSAGES))
         entry.put("id", sbn.key)
         entry.put("revision", ++revision)
         entry.put("packageName", sbn.packageName)
@@ -98,15 +103,29 @@ class KintoNotificationListener : NotificationListenerService() {
         entry.put("clearable", sbn.isClearable)
         // Sender exceptions are scoped to the app and conversation title.
         // Never persist raw titles, message text, notification keys or codes.
-        if (title.isNotBlank() && title != appLabel && notification.category == Notification.CATEGORY_MESSAGE) {
-            val identity = sbn.packageName + "|" + (notification.shortcutId ?: title.trim().lowercase())
+        val email = notification.category==Notification.CATEGORY_EMAIL || sbn.packageName=="com.google.android.gm"
+        if (title.isNotBlank() && title != appLabel && (email || notification.category==Notification.CATEGORY_MESSAGE)) {
+            val chatId = notification.shortcutId?.takeUnless { email }
+            val identity = sbn.packageName + "|" + (chatId ?: title.trim().lowercase())
             val digest = java.security.MessageDigest.getInstance("SHA-256").digest(identity.toByteArray())
             entry.put("senderKey", java.math.BigInteger(1, digest).toString(16).padStart(64, '0'))
         }
         synchronized(recent) {
             recent[sbn.key] = entry
+            actions[sbn.key] = capabilities
+            dismissals.remove(sbn.key)
             if (contentIntent == null) intents.remove(sbn.key) else intents[sbn.key] = contentIntent
         }
+        if (!refreshing && sbn.isClearable && connected) dismissPromotion(sbn.key,entry.getLong("revision"))
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?, ranking: RankingMap?, reason:Int) {
+        val key = sbn?.key ?: return
+        if (synchronized(recent) { recent[key]?.optLong("postedAt") } != sbn.postTime) return
+        val confirmed = synchronized(recent) { dismissals.remove(key) }
+        if (confirmed!=null && reason==REASON_LISTENER_CANCEL && confirmed.first.optLong("postedAt")==sbn.postTime)
+            NativeShield.record(this,confirmed.first,confirmed.second)
+        onNotificationRemoved(sbn)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
@@ -119,11 +138,20 @@ class KintoNotificationListener : NotificationListenerService() {
         @Volatile var connected = false
             private set
 
+        private val actions = mutableMapOf<String,AlertCapabilities>()
+        private val dismissals = mutableMapOf<String,Pair<JSONObject,String>>()
+        fun reply(id:String, rev:Long, context:Context, text:String):Boolean {
+            val cap = synchronized(recent) { if (!current(id,rev)) return false else actions[id] }
+            return cap?.sendReply(context,text)==true
+        }
+
         private var service: KintoNotificationListener? = null
         private fun forget(key: String) {
             synchronized(recent) {
                 recent.remove(key)
                 intents.remove(key)
+                actions.remove(key)
+                dismissals.remove(key)
             }
         }
 
@@ -132,6 +160,8 @@ class KintoNotificationListener : NotificationListenerService() {
             service = null
             synchronized(recent) {
                 intents.clear()
+                actions.clear()
+                dismissals.clear()
                 recent.clear()
             }
             changed()
@@ -142,26 +172,21 @@ class KintoNotificationListener : NotificationListenerService() {
             handler.post { if (!handler.hasCallbacks(reconcileTask)) handler.postDelayed(reconcileTask, 80) }
         }
 
-        fun dismissPromotion(id: String, rev: Long) {
+        private fun dismissPromotion(id: String, rev: Long) {
             handler.post {
                 val listener = service ?: return@post
                 val entry = synchronized(recent) { recent[id] } ?: return@post
                 if (!current(id, rev) || !entry.optBoolean("clearable")) return@post
-                val settings = runCatching { JSONObject(RoutineMemory.read(listener)) }.getOrNull() ?: return@post
-                val since = settings.optLong("dismissPromosSince", 0)
-                val posted = entry.optLong("postedAt")
-                if (since <= 0 || posted <= since || System.currentTimeMillis() - posted !in 0L..60000L ||
-                    !settings.optBoolean("brief", true)) return@post
-                val pkg = entry.optString("packageName")
-                val allowed = settings.optJSONArray("shieldAllowed") ?: JSONArray()
-                if ((0 until allowed.length()).any { allowed.optString(it) == pkg }) return@post
-                val senders = settings.optJSONArray("shieldSenders") ?: JSONArray()
-                if ((0 until senders.length()).any {
-                    senders.optJSONObject(it)?.optString("senderKey") == entry.optString("senderKey")
-                }) return@post
+                val raw = RoutineMemory.read(listener)
+                if (!raw.contains("dismissPromosSince")) return@post
+                val settings = runCatching { JSONObject(raw) }.getOrNull() ?: return@post
+                val reason = NativeShield.reason(entry,settings,System.currentTimeMillis()) ?: return@post
+                if (dismissals.containsKey(id)) return@post
                 val live = runCatching { listener.getActiveNotifications(arrayOf(id))?.singleOrNull() }.getOrNull()
-                if (live?.key == id && live.postTime == posted && live.isClearable)
-                    runCatching { listener.cancelNotification(id) }
+                if (live?.key == id && live.postTime == entry.optLong("postedAt") && live.isClearable) {
+                    dismissals[id] = entry to reason
+                    runCatching { listener.cancelNotification(id) }.onFailure { dismissals.remove(id) }
+                }
             }
         }
 
@@ -220,10 +245,13 @@ class KintoNotificationListener : NotificationListenerService() {
         }
 
         // True means Android accepted the request. It cannot confirm the destination.
-        fun openIntent(id: String, context: Context, rev: Long? = null): Boolean {
+        fun openIntent(id: String, context: Context, rev: Long? = null): Boolean =
+            openLink(id,context,rev,null)
+
+        fun openLink(id:String, context:Context, rev:Long?, index:Int?):Boolean {
             val intent = synchronized(recent) {
                 if (rev != null && !current(id, rev)) return false
-                intents[id]?.takeIf { it.isActivity }
+                if (index==null) intents[id]?.takeIf { it.isActivity } else actions[id]?.link(index)
             } ?: return false
             return try {
                 // Only a user release/tap invokes this method. Android 14+ requires

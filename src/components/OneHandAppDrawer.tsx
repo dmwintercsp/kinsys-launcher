@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pin, Search, Settings, X } from 'lucide-react';
+import { DrawerSearch } from './DrawerSearch';
+import {getKintoNative} from '../utils/nativeBridge';
+import { Search, Settings, X } from 'lucide-react';
 import type { Handedness, InstalledApp, RingTarget } from '../types/launcher';
 import { extractScrubberLetters, filterAppsByQuery } from '../utils/launcherState';
 import { triggerTactileFeedback } from '../utils/haptics';
@@ -44,6 +46,21 @@ export function OneHandAppDrawer({
   const [pinMenuAppId, setPinMenuAppId] = useState<string | null>(null);
   const [pinConfirmation, setPinConfirmation] = useState<string | null>(null);
 
+  const [shortcuts,setShortcuts]=useState<{id:string;label:string}[]>([]);
+  const [hover,setHover]=useState<string|null>(null);
+  const hold=useRef<number|undefined>(undefined);
+  const down=useRef({x:0,y:0});
+  const held=useRef(false);
+  function cancelHold(){window.clearTimeout(hold.current)}
+  useEffect(()=>cancelHold,[]);
+  function showMenu(app:InstalledApp) {
+    triggerTactileFeedback('tick',hapticsEnabled);
+    setPinConfirmation(null);
+    setPinMenuAppId(app.id);
+    try {setShortcuts(JSON.parse(getKintoNative()?.appShortcuts?.(app.packageName)||'[]'))}
+    catch {setShortcuts([])}
+    requestAnimationFrame(()=>itemRefs.current.get(app.id)?.scrollIntoView({block:'nearest'}));
+  }
   const listRef = useRef<HTMLDivElement>(null);
   const scrubberRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -57,7 +74,7 @@ export function OneHandAppDrawer({
   }, [apps]);
 
   const filteredApps = useMemo(() => {
-    const byQuery = filterAppsByQuery(apps, query);
+    const byQuery = [...filterAppsByQuery(apps, query)].sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:"base"}));
     return selectedCategory === 'All'
       ? byQuery
       : byQuery.filter((a) => a.category === selectedCategory);
@@ -68,6 +85,7 @@ export function OneHandAppDrawer({
   // when the search text changed, so matches sat hidden above the
   // viewport. Any filter change starts the list back at the top.
   useEffect(() => {
+    setPinMenuAppId(null);
     listRef.current?.scrollTo({ top: 0 });
   }, [query, selectedCategory]);
   const scrubberOnLeft = handedness === 'left';
@@ -81,7 +99,7 @@ export function OneHandAppDrawer({
     if (target) {
       const el = itemRefs.current.get(target.id);
       if (el && listRef.current) {
-        listRef.current.scrollTo({ top: el.offsetTop - 8, behavior: 'auto' });
+        listRef.current.scrollTo({ top: listRef.current.scrollTop + el.getBoundingClientRect().top - listRef.current.getBoundingClientRect().top - 28, behavior: 'auto' });
       }
     }
   };
@@ -93,6 +111,12 @@ export function OneHandAppDrawer({
     const frac = Math.min(1, Math.max(0, (clientY - rect.top) / rect.height));
     const idx = Math.min(letters.length - 1, Math.floor(frac * letters.length));
     jumpToLetter(letters[idx]);
+  };
+
+  const rowAt=(x:number,y:number) => {
+    const node=document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-drawer-app]');
+    if (!node || !listRef.current?.contains(node)) return null;
+    return filteredApps.find(a=>a.id===node.dataset.drawerApp) ?? null;
   };
 
   const handlePinSelect = (app: InstalledApp, target: RingTarget) => {
@@ -154,7 +178,7 @@ export function OneHandAppDrawer({
         <div>
           <h2 className="text-base font-semibold tracking-tight text-white">All Apps</h2>
           <p className="text-xs text-slate-400 tabular-nums">
-            {filteredApps.length} installed · Edge A–Z scrubber
+            {filteredApps.length} {query ? "matches" : "apps"}
           </p>
         </div>
         <div className="flex items-center gap-1">
@@ -192,6 +216,7 @@ export function OneHandAppDrawer({
             scrubberOnLeft ? 'pl-11 pr-3' : 'pl-3 pr-11'
           }`}
         >
+          {query && selectedCategory==='All' && <DrawerSearch query={query} close={onClose}/>}
           {!query && selectedCategory === 'All' && quick.length > 0 && (
             <section aria-label="Quick launch" className="py-1 mb-1 border-b border-white/10">
               <div className="flex gap-1 overflow-x-auto sensu-scroll">
@@ -221,7 +246,9 @@ export function OneHandAppDrawer({
               </button>
             </div>
           ) : (
-            filteredApps.map((app) => {
+            <div className="drawer-grid">{filteredApps.map((app,i) => {
+              const letter=(app.label[0]??'#').toUpperCase();
+              const divider=i===0 || letter!==(filteredApps[i-1].label[0]??'#').toUpperCase();
               const isPinOpen = pinMenuAppId === app.id;
               return (
                 <div
@@ -230,39 +257,43 @@ export function OneHandAppDrawer({
                     if (node) itemRefs.current.set(app.id, node);
                     else itemRefs.current.delete(app.id);
                   }}
-                  className="rounded-xl"
+                  className={hover===app.id || isPinOpen?'rounded-2xl bg-cyan-200/10':'rounded-2xl'}
                 >
+                  {!query && <span className={'drawer-initial'+(divider?' start':'')} aria-hidden="true">{divider?letter:''}</span>}
                   <div className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-white/8 transition-colors">
                     <button
                       type="button"
-                      onClick={() => onLaunchApp(app)}
+                      data-drawer-app={app.id}
+                      aria-expanded={isPinOpen}
+                      aria-label={app.label}
+                      onPointerDown={e=>{
+                        cancelHold();held.current=false;
+                        down.current={x:e.clientX,y:e.clientY};
+                        hold.current=window.setTimeout(()=>{held.current=true;showMenu(app)},420);
+                      }}
+                      onPointerMove={e=>{if(Math.hypot(e.clientX-down.current.x,e.clientY-down.current.y)>10) cancelHold()}}
+                      onPointerCancel={cancelHold} onPointerUp={cancelHold} onPointerLeave={cancelHold}
+                      onContextMenu={e=>{e.preventDefault();cancelHold();if(!held.current)showMenu(app);held.current=true}}
+                      onKeyDown={e=>{if(e.key==='ContextMenu'||(e.key==='F10' && e.shiftKey)){e.preventDefault();showMenu(app)}}}
+                      onClick={e=>{
+                        if(held.current && e.detail){held.current=false;return}
+                        if(isPinOpen) setPinMenuAppId(null);else onLaunchApp(app)
+                      }}
                       className="flex-1 min-w-0 flex items-center gap-3 text-left py-1 min-h-[44px]"
                     >
                       <AppIconGlyph app={app} size={36} />
                       <div className="min-w-0">
                         <div className="text-sm font-medium text-white truncate">{app.label}</div>
-                        <div className="text-[11px] text-slate-400 truncate">{app.category}</div>
                       </div>
                     </button>
-                    <button
-                      type="button"
-                      aria-label={`Pin ${app.label} to Arc ring`}
-                      aria-expanded={isPinOpen}
-                      onClick={() => setPinMenuAppId(isPinOpen ? null : app.id)}
-                      className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors shrink-0 ${
-                        isPinOpen
-                          ? 'bg-[#D94826] text-white'
-                          : 'text-slate-400 hover:text-white hover:bg-white/10'
-                      }`}
-                    >
-                      <Pin size={15} aria-hidden="true" />
-                    </button>
                   </div>
-
-                  {isPinOpen && (
-                    <div className="flex items-center gap-1.5 px-3 pb-2.5 pt-1">
-                      <button
-                        type="button"
+                  {isPinOpen && <div className="px-2 pb-2">
+                    {shortcuts.map(shortcut=><button key={shortcut.id} className="block w-full px-2 py-3 text-left text-sm text-cyan-100 truncate"
+                      onClick={()=>{if(getKintoNative()?.launchShortcut?.(app.packageName,shortcut.id))onClose();else setPinConfirmation('Shortcut unavailable')}}>
+                      {shortcut.label}</button>)}
+                    <div className="px-2 text-[10px] tracking-widest text-slate-400 uppercase">Pin to</div>
+                    <div className="flex gap-1 pt-1">
+                      <button type="button"
                         onClick={() => handlePinSelect(app, 'primary')}
                         className="flex-1 py-2 px-2 text-[11px] font-medium rounded-lg bg-white/12 hover:bg-white/20 text-white whitespace-nowrap"
                       >
@@ -283,10 +314,10 @@ export function OneHandAppDrawer({
                         Media Ring
                       </button>
                     </div>
-                  )}
+                  </div>}
                 </div>
               );
-            })
+            })}</div>
           )}
         </div>
 
@@ -295,14 +326,26 @@ export function OneHandAppDrawer({
           <div
             ref={scrubberRef}
             onPointerDown={(e) => {
+              e.stopPropagation();
               e.currentTarget.setPointerCapture(e.pointerId);
               handleScrubPointer(e.clientY);
             }}
             onPointerMove={(e) => {
-              if (e.buttons === 1) handleScrubPointer(e.clientY);
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const rect=e.currentTarget.getBoundingClientRect();
+              const inside=scrubberOnLeft ? e.clientX>rect.right : e.clientX<rect.left;
+              const app=inside && config.drawerRelease ? rowAt(e.clientX,e.clientY) : null;
+              if(app?.id && hover!==app.id) triggerTactileFeedback('tick',hapticsEnabled);
+              setHover(app?.id??null);
+              if(!inside || !config.drawerRelease) handleScrubPointer(e.clientY);
             }}
-            onPointerUp={() => setActiveLetter(null)}
-            onPointerCancel={() => setActiveLetter(null)}
+            onPointerUp={e=>{
+              const app=config.drawerRelease && hover ? rowAt(e.clientX,e.clientY) : null;
+              if(app && app.id===hover) onLaunchApp(app);
+              setActiveLetter(null);setHover(null)
+            }}
+            onLostPointerCapture={()=>{setActiveLetter(null);setHover(null)}}
+            onPointerCancel={()=>{setActiveLetter(null);setHover(null)}}
             className={`absolute top-2 bottom-2 w-7 rounded-full bg-white/8 flex flex-col items-center justify-evenly py-1.5 touch-none select-none ${
               scrubberOnLeft ? 'left-2' : 'right-2'
             }`}
@@ -328,7 +371,7 @@ export function OneHandAppDrawer({
         )}
 
         {/* Floating A-Z Letter Preview Bubble */}
-        {activeLetter && (
+        {activeLetter && !hover && (
           <div
             className="absolute inset-0 flex items-center justify-center pointer-events-none"
             aria-hidden="true"
@@ -395,7 +438,7 @@ export function OneHandAppDrawer({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search apps..."
+            placeholder="Search apps, people and alerts"
             className="w-full h-11 pl-10 pr-10 rounded-2xl bg-white/10 border border-white/15 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#D94826]"
           />
           {query && (
