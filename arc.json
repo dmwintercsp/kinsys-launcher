@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.arc",
-  "versionCode": 22,
-  "versionName": "1.10.0",
-  "size": 19202523,
-  "sha256": "7b1af7df55b869998b7406fcecb7e0c5e93dda8290956050e94cc9ab8d53c5a0",
+  "versionCode": 23,
+  "versionName": "1.11.0",
+  "size": 18706907,
+  "sha256": "b0b49e7bbc853ff151e845522f5f71eb456ab3a9bce7ff2c6962e128a9c8abf0",
   "parts": 7,
-  "notes": "AURA now ranks active alerts immediately, even during Nano review. Missed calls and security alerts outrank device status. Four Home shortcuts stay stable. Shield combines reposts and supports conversation exceptions. Kinto Intelligence adds local diagnostics and optional Android dismissal for clear promotions, off by default."
+  "notes": "AURA uses the selected alert link or shows the alert in the Brief when unavailable. Drag to copy a verification code or pickup PIN. Ask who called or check deliveries. Older door alerts lose priority. Test Gemini Nano under Kinto Intelligence and see on-device errors. Local rules stay active."
 }
