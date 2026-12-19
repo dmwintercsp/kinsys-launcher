@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 26,
-  "versionName": "1.13.1",
+  "versionCode": 27,
+  "versionName": "1.13.2",
   "size": 18747867,
-  "sha256": "e6b8d7e1b734de23b9c357ddb63daa4e0ea0fc3d208323b84f7fde5528370849",
+  "sha256": "0bf551df6fd1a43db9693c1363ea23fd0e7b841ef49a31fee1f1c7dcf8d58913",
   "parts": 27,
-  "notes": "Arc rechecks the saved layout on Home and before opening over apps. Arc settings identify other installed Kinto builds and help you choose the Home app and manage Appear on top. Leave only Kinto Preview enabled among Kinto builds."
+  "notes": "Arc brightness now reaches the Android minimum. Curved and vertical sliders on Home and over other apps keep the full range below 12 percent."
 }
