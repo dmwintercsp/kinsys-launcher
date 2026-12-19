@@ -39,6 +39,7 @@ import {
   getDailyChallengeDifficulty,
   hasNote,
   resolveCellTap,
+  resolveDigitTap,
 } from '../../utils/sudokuEngine';
 import {
   countFilledCells,
@@ -206,6 +207,7 @@ export function SudokuCleanApp({
       setState((prev) => updateActiveSlotInState(prev, (slot) => applyClearCell(slot, index)));
       if (state.settings.inputMode === 'cell-first') {
         setActiveDigit(null);
+        setDigitLocked(false);
       }
     },
     [
@@ -244,7 +246,7 @@ export function SudokuCleanApp({
         handleClearCellAt(index);
         return;
       }
-      lastTapRef.current = { index, time: now };
+      lastTapRef.current = val !== 0 ? { index, time: now } : null;
 
       const decision = resolveCellTap({
         index,
@@ -337,29 +339,22 @@ export function SudokuCleanApp({
       if (activeSlot.isCompleted) return;
       setHelpersOpen(false);
 
-      if (state.settings.inputMode === 'digit-first' || digitLocked || selectedCell === null) {
-        if (activeDigit === digit) {
-          setActiveDigit(null);
-          setDigitLocked(false);
-        } else {
-          setActiveDigit(digit);
-          setDigitLocked(true);
-        }
+      lastTapRef.current = null;
+      const decision = resolveDigitTap({
+        digit, selectedCell, activeDigit, digitLocked, notesMode,
+        inputMode: state.settings.inputMode,
+        cellValue: selectedCell === null ? 0 : activeSlot.values[selectedCell],
+        isGiven: selectedCell !== null && activeSlot.givens[selectedCell] !== 0,
+      });
+      setSelectedCell(decision.selectedCell);
+      setActiveDigit(decision.activeDigit);
+      setDigitLocked(decision.digitLocked);
+      if (selectedCell === null || decision.action === 'select' || decision.action === 'deselect') {
         triggerTactileFeedback('tick', hapticsEnabled);
         return;
       }
 
-      if (activeSlot.givens[selectedCell] !== 0) {
-        setActiveDigit(digit);
-        setDigitLocked(true);
-        triggerTactileFeedback('tick', hapticsEnabled);
-        return;
-      }
-
-      setActiveDigit(digit);
-      setDigitLocked(false);
-
-      if (notesMode) {
+      if (decision.action === 'toggle-note') {
         triggerTactileFeedback('tick', hapticsEnabled);
         setState((prev) =>
           updateActiveSlotInState(prev, (slot) =>
@@ -378,6 +373,7 @@ export function SudokuCleanApp({
     [
       activeDigit,
       activeSlot.givens,
+      activeSlot.values,
       activeSlot.isCompleted,
       digitLocked,
       hapticsEnabled,
@@ -1242,7 +1238,7 @@ export function SudokuCleanApp({
                       const remaining = Math.max(0, 9 - placed);
                       const fillPct = Math.min(100, Math.round((placed / 9) * 100));
                       const isActiveKey =
-                        state.settings.highlightDigits && effectiveActiveDigit === digit;
+                        (state.settings.highlightDigits || digitLocked) && effectiveActiveDigit === digit;
 
                       return (
                         <button

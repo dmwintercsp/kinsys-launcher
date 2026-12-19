@@ -110,3 +110,7 @@ Home, the detached overlay fan and its handles use the same configuration reader
 ## Kinto Preview 1.13.2 · Arc brightness
 
 Curved and vertical brightness controls use the full slider range on Home and over apps. The bottom of the track requests Android's minimum manual brightness (1 on the 1–255 scale), displayed as 0%. The brightness-only arc uses the same endpoints for rendering and touch. As before, adjusting brightness requires Modify system settings and selects manual brightness.
+
+## Kinto Preview 1.13.3 · Sudoku selection
+
+Tap the active keypad digit again after placing it to clear the key, cell and highlights together. A matching filled tile also releases the selection. Neither action changes the answer or undo history. Digit locks still support consecutive placements. In Cell First, selecting an empty tile still lets you enter the highlighted digit or toggle a pencil mark. Use Erase to remove an answer, or enable double-tap or hold to erase.

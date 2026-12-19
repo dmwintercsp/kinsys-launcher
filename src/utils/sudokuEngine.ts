@@ -671,7 +671,7 @@ function cascadePromoteSingles(
 }
 
 /**
- * Enters (or toggles off if identical) a digit in a non-given cell,
+ * Enters a digit in a non-given cell. Repeating it leaves the board and history intact,
  * applying Auto-Clear Notes and optional Auto-Promote Singles as one undoable step.
  */
 export function applyDigitEntry(
@@ -683,20 +683,17 @@ export function applyDigitEntry(
   if (cellIndex < 0 || cellIndex > 80 || digit < 1 || digit > 9) return slot;
   if (slot.givens[cellIndex] !== 0) return slot;
 
+  if (slot.values[cellIndex] === digit) return slot;
   const nextValues = slot.values.slice();
   const nextNotes = slot.notes.slice();
 
-  if (nextValues[cellIndex] === digit) {
-    nextValues[cellIndex] = 0;
-  } else {
-    nextValues[cellIndex] = digit;
-    nextNotes[cellIndex] = 0;
-    if (settings.autoClearNotes) {
-      clearPeerNotesForDigit(nextNotes, cellIndex, digit);
-    }
-    if (settings.autoPromoteSingles) {
-      cascadePromoteSingles(nextValues, nextNotes, slot.givens, settings.autoClearNotes);
-    }
+  nextValues[cellIndex] = digit;
+  nextNotes[cellIndex] = 0;
+  if (settings.autoClearNotes) {
+    clearPeerNotesForDigit(nextNotes, cellIndex, digit);
+  }
+  if (settings.autoPromoteSingles) {
+    cascadePromoteSingles(nextValues, nextNotes, slot.givens, settings.autoClearNotes);
   }
 
   return pushSnapshot(slot, nextValues, nextNotes);
@@ -834,6 +831,35 @@ export interface CellTapDecision {
   action: 'deselect' | 'select' | 'enter-digit' | 'toggle-note';
 }
 
+function deselect(): CellTapDecision {
+  // A filled selection also drives highlighting, even when activeDigit is null.
+  return { selectedCell: null, activeDigit: null, digitLocked: false, action: 'deselect' };
+}
+
+export function resolveDigitTap(params: {
+  digit: number;
+  selectedCell: number | null;
+  activeDigit: number | null;
+  digitLocked: boolean;
+  cellValue: number;
+  isGiven: boolean;
+  inputMode: SudokuSettings['inputMode'];
+  notesMode: boolean;
+}): CellTapDecision {
+  const { digit, selectedCell, activeDigit, digitLocked, cellValue, isGiven, inputMode, notesMode } = params;
+  const lock = inputMode === 'digit-first' || digitLocked || selectedCell === null || isGiven;
+  // With an empty cell selected in Cell First, a retained highlight must
+  // still allow entry and repeated pencil marks must still toggle.
+  if (digit === (activeDigit ?? cellValue) && (lock || cellValue !== 0)) return deselect();
+  if (lock) {
+    return { selectedCell: null, activeDigit: digit, digitLocked: true, action: 'select' };
+  }
+  return {
+    selectedCell, activeDigit: digit, digitLocked: false,
+    action: notesMode ? 'toggle-note' : 'enter-digit',
+  };
+}
+
 /**
  * Resolves a board cell tap into selection, highlight, or entry state.
  * - Tapping an already-selected cell deselects it and clears highlights.
@@ -865,39 +891,27 @@ export function resolveCellTap(params: {
 
   const isDigitEntryActive = (inputMode === 'digit-first' || digitLocked) && activeDigit !== null;
 
+  // A matching filled tile releases the digit, including one just placed.
+  // Explicit erase gestures are handled separately before this decision.
+  if (cellValue !== 0 && (selectedCell === index || cellValue === activeDigit)) {
+    return deselect();
+  }
   if (isDigitEntryActive) {
-    if (isGiven) {
-      if (selectedCell === index) {
-        return { selectedCell: null, activeDigit: null, digitLocked: false, action: 'deselect' };
-      }
+    if (isGiven || (!notesMode && cellValue !== 0)) {
       return {
         selectedCell: index,
-        activeDigit: cellValue !== 0 ? cellValue : activeDigit,
+        activeDigit: cellValue || activeDigit,
         digitLocked: inputMode === 'digit-first',
         action: 'select',
       };
     }
-    if (notesMode) {
-      return { selectedCell: index, activeDigit, digitLocked: true, action: 'toggle-note' };
-    }
-    if (cellValue !== 0 && cellValue !== activeDigit) {
-      if (selectedCell === index) {
-        return { selectedCell: null, activeDigit: null, digitLocked: false, action: 'deselect' };
-      }
-      return {
-        selectedCell: index,
-        activeDigit: cellValue,
-        digitLocked: inputMode === 'digit-first',
-        action: 'select',
-      };
-    }
-    // Blank cell (or toggling off the same entered digit): keep activeDigit & digitLocked persistent!
-    return { selectedCell: index, activeDigit, digitLocked: true, action: 'enter-digit' };
+    return {
+      selectedCell: index, activeDigit, digitLocked: true,
+      action: notesMode ? 'toggle-note' : 'enter-digit',
+    };
   }
 
-  if (selectedCell === index) {
-    return { selectedCell: null, activeDigit: null, digitLocked: false, action: 'deselect' };
-  }
+  if (selectedCell === index) return deselect();
 
   return {
     selectedCell: index,

@@ -23,6 +23,7 @@ import {
   hasNote,
   isBoardSolved,
   resolveCellTap,
+  resolveDigitTap,
   solveSudoku,
 } from './sudokuEngine';
 import { DEFAULT_SUDOKU_SETTINGS, createSudokuSlot } from './sudokuStore';
@@ -303,4 +304,62 @@ test('selected digit stays active (never self-deselects) when inputting into bla
   assert.equal(selectBlank.action, 'select');
   assert.equal(selectBlank.selectedCell, blankB);
   assert.equal(selectBlank.activeDigit, 7);
+});
+
+test('one keypad tap releases a placed digit, its cell and all highlights in either input mode', () => {
+  const slot = createSudokuSlot('easy', { seed: 4242 });
+  const index = slot.givens.findIndex((g,i) => !g && slot.solution[i] === 5);
+  assert.ok(index >= 0);
+  const filled = applyDigitEntry(slot, index, 5, DEFAULT_SUDOKU_SETTINGS);
+  for (const inputMode of ['digit-first', 'cell-first'] as const) {
+    for (const digitLocked of [true, false]) {
+      const decision = resolveDigitTap({
+        inputMode, digitLocked, digit: 5, activeDigit: 5, selectedCell: index,
+        cellValue: 5, isGiven: false, notesMode: false,
+      });
+      assert.deepEqual(decision, {
+        selectedCell: null, activeDigit: null, digitLocked: false, action: 'deselect',
+      });
+      const highlights = computeBoardHighlights({
+        ...filled, ...decision, settings: DEFAULT_SUDOKU_SETTINGS,
+      });
+      assert.ok(highlights.every(h => !h.isSelected && !h.isDigitInverted &&
+        !h.isCrosshair && h.highlightedNoteDigit === null));
+      const next = resolveDigitTap({
+        ...decision, inputMode, digit: 6, cellValue: 0, isGiven: false, notesMode: false,
+      });
+      assert.equal(next.action, 'select');
+      assert.equal(next.activeDigit, 6);
+      assert.equal(next.selectedCell, null);
+    }
+  }
+  assert.equal(applyDigitEntry(filled, index, 5, DEFAULT_SUDOKU_SETTINGS), filled);
+  assert.equal(applyUndo(filled).values[index], 0);
+});
+
+test('tapping the matching filled tile releases the selection without entering or removing it', () => {
+  for (const inputMode of ['digit-first', 'cell-first'] as const) {
+    for (const isGiven of [true, false]) {
+      const params = {
+        selectedCell: 15, activeDigit: 6, digitLocked: true,
+        cellValue: 6, isGiven, inputMode, notesMode: false,
+      };
+      for (const index of [15, 21]) {
+        assert.equal(resolveCellTap({...params, index}).action, 'deselect');
+      }
+      assert.equal(resolveDigitTap({...params, activeDigit: null, digit: 6}).action, 'deselect');
+    }
+  }
+});
+
+test('an empty Cell First target still accepts a highlighted number and toggles notes', () => {
+  const target = {
+    inputMode: 'cell-first' as const, activeDigit: 7, digit: 7, selectedCell: 41,
+    cellValue: 0, isGiven: false, digitLocked: false, notesMode: false,
+  };
+  assert.equal(resolveDigitTap(target).action, 'enter-digit');
+  assert.equal(resolveDigitTap({...target, notesMode: true}).action, 'toggle-note');
+  assert.equal(resolveDigitTap({...target, digitLocked: true}).action, 'deselect');
+  assert.equal(resolveDigitTap({...target, cellValue: 7, digit: 3}).action, 'enter-digit');
+  assert.equal(resolveDigitTap({...target, cellValue: 7, digitLocked: true, digit: 3}).action, 'select');
 });

@@ -296,8 +296,8 @@ export function SudokuSettingsScreen({
               </div>
               <p className="text-[11px] mt-1.5 leading-snug" style={{ color: theme.textMuted }}>
                 {settings.inputMode === 'cell-first'
-                  ? 'Select a tile on the grid, then tap a key. Tap the tile again to deselect.'
-                  : 'Lock a key on the pad first, then rapidly tap tiles across the grid.'}
+                  ? 'Select a tile, then tap a key. Tap the same key again to deselect without erasing.'
+                  : 'Tap a key, then tap empty tiles to fill them. Tap the key again to deselect.'}
               </p>
             </div>
 
