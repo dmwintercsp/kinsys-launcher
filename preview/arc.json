@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 27,
-  "versionName": "1.13.2",
+  "versionCode": 28,
+  "versionName": "1.13.3",
   "size": 18747867,
-  "sha256": "0bf551df6fd1a43db9693c1363ea23fd0e7b841ef49a31fee1f1c7dcf8d58913",
+  "sha256": "f63d1244e18ed9ff88314b899252d7b4a5fc6be049e31498a8e379bbad9c0415",
   "parts": 27,
-  "notes": "Arc brightness now reaches the Android minimum. Curved and vertical sliders on Home and over other apps keep the full range below 12 percent."
+  "notes": "Sudoku now deselects a digit in one tap. Release the active number after placement without erasing your answer or adding undo steps. Repeated entry, pencil marks and dedicated erase gestures remain available."
 }
