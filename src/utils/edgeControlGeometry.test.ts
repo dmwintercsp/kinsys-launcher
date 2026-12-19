@@ -115,3 +115,19 @@ test('computeSpineLayout and hitTestSpine resolve primary, outer, sub-deck, slid
   assert.deepEqual(stickyTopHit, { kind: 'ring2', index: 0 });
 });
 
+
+test('Spine brightness reaches the system minimum with and without a volume slider', () => {
+  for (const sliderMode of ['dual', 'brightness'] as const) {
+    const layout = computeSpineLayout({
+      anchor: { x: 390, y: 460 }, edge: 'right', stageWidth: 390, stageHeight: 910,
+      ring1Count: 7, outerCount: 6, subRingCount: 0, sliderMode,
+    });
+    const {x, topY, bottomY} = layout.brightnessSlider!;
+    for (const level of [0, 0.03, 0.08, 1]) {
+      const hit = hitTestSpine({x, y: bottomY - level * (bottomY - topY)}, layout);
+      assert.equal(hit.kind, 'slider');
+      assert.equal(hit.sliderType, 'brightness');
+      assert.ok(Math.abs(hit.value - level) < 1e-8);
+    }
+  }
+});

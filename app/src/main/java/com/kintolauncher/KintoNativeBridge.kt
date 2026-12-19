@@ -277,7 +277,8 @@ class KintoNativeBridge(
                 context.contentResolver,
                 Settings.System.SCREEN_BRIGHTNESS
             )
-            state.put("brightness", brightness / 255.0)
+            // Zero on Arc means Android's minimum setting, not screen off.
+            state.put("brightness", if (brightness <= 1) 0.0 else brightness.coerceAtMost(255) / 255.0)
         } catch (e: Exception) {
         }
         try {

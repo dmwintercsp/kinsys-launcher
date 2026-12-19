@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   arcSegmentForFractionRange,
+  fanStartDeg,
+  FAN_SWEEP_DEG,
   buildAnnularSectorSvgPath,
   buildArcSvgPath,
   buildDotMatrixArcPoints,
@@ -264,3 +266,25 @@ test('hitTestPie applies sticky sub-ring hitbox hysteresis (+32px outer, +12px i
   assert.deepEqual(angularCorridorHit, { kind: 'ring2', index: 0 });
 });
 
+
+test('Arc brightness reaches the drawn ends and stays adjustable below 12% on either edge', () => {
+  const metrics = computePieMetrics(1, 44);
+  const radius = (metrics.sliderOuterPx + metrics.sliderInnerPx) / 2;
+  for (const edge of ['left', 'right'] as const) {
+    const anchor = {x: edge === 'left' ? 0 : 390, y: 500};
+    for (const sliderMode of ['brightness', 'dual'] as const) {
+      const [top, bottom] = sliderMode === 'dual' ? [0.04, 0.46] : [0.07, 0.93];
+      for (const level of [0, 0.03, 0.08, 0.5, 1]) {
+        const position = bottom - level * (bottom - top);
+        const angle = fanStartDeg(edge) + FAN_SWEEP_DEG * (edge === 'left' ? position : 1 - position);
+        const hit = hitTestPie({
+          anchor, touch: polarToCartesian(anchor, radius, angle), edge, metrics,
+          ring1Count: 7, activeSubRingCount: 0, outerRingCount: 6, sliderMode,
+        });
+        assert.equal(hit.kind, 'slider');
+        assert.equal(hit.sliderType, 'brightness');
+        assert.ok(Math.abs(hit.value - level) < 1e-8);
+      }
+    }
+  }
+});

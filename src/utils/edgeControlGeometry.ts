@@ -1,6 +1,7 @@
 import type { AnchorEdge, CurvedSliderMode } from '../types/launcher';
 import {
   fanStartDeg,
+  sliderLevel,
   FAN_SWEEP_DEG,
   type PieHitResult,
   polarToCartesian,
@@ -324,10 +325,7 @@ export function hitTestSpine(touch: Point2D, layout: SpineLayout): PieHitResult 
       touch.y >= rect.topY - 14 &&
       touch.y <= rect.bottomY + 14
     ) {
-      const value = Math.min(
-        1,
-        Math.max(0, (rect.bottomY - touch.y) / Math.max(1, rect.bottomY - rect.topY))
-      );
+      const value = sliderLevel(touch.y, rect.topY, rect.bottomY);
       return { kind: 'slider', sliderType, value };
     }
     return null;

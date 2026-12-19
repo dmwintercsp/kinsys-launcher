@@ -287,7 +287,7 @@ export function StudioHomePanel({
             <input
               id="studio-brightness"
               type="range"
-              min={12}
+              min={0}
               max={100}
               value={Math.round(runtime.brightness * 100)}
               onChange={(e) => onChangeBrightness(Number(e.target.value) / 100)}

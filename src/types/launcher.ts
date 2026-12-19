@@ -235,7 +235,7 @@ export interface MediaTrack {
 export interface DeviceRuntimeState {
   brightnessKnown?: boolean;
   volumeKnown?: boolean;
-  brightness: number; // 0.12 .. 1.0
+  brightness: number; // 0 .. 1, from the system minimum to maximum
   volume: number; // 0.0 .. 1.0
   flashlightOn: boolean;
   dndEnabled: boolean;

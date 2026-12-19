@@ -40,6 +40,18 @@ export const BRIGHTNESS_BOT_FRAC = 0.46;
 export const VOLUME_TOP_FRAC = 0.54;
 export const VOLUME_BOT_FRAC = 0.96;
 
+// Share the drawn bounds with both continuous and sticky scrubbing.
+const soloBrightness = { top: 0.07, bottom: 0.93 };
+const dualBrightness = { top: BRIGHTNESS_TOP_FRAC, bottom: BRIGHTNESS_BOT_FRAC };
+
+export function brightnessTrack(mode: CurvedSliderMode) {
+  return mode === 'brightness' ? soloBrightness : dualBrightness;
+}
+
+export function sliderLevel(position: number, top: number, bottom: number): number {
+  return Math.min(1, Math.max(0, (bottom - position) / (bottom - top)));
+}
+
 export function computePieMetrics(
   pieScale: number,
   deadZonePx: number,
@@ -205,8 +217,9 @@ export function hitTestPie(params: {
     dist >= metrics.sliderInnerPx - 5 &&
     dist <= metrics.sliderOuterPx * 1.4
   ) {
-    if (sliderMode === 'brightness') {
-      const value = Math.min(1, Math.max(0, (0.94 - topFrac) / (0.94 - 0.06)));
+    if (sliderMode === 'brightness' || (sliderMode === 'dual' && topFrac <= 0.5)) {
+      const { top, bottom } = brightnessTrack(sliderMode);
+      const value = sliderLevel(topFrac, top, bottom);
       return { kind: 'slider', sliderType: 'brightness', value };
     }
     if (sliderMode === 'volume') {
@@ -214,20 +227,11 @@ export function hitTestPie(params: {
       return { kind: 'slider', sliderType: 'volume', value };
     }
 
-    // Dual mode: upper arc = brightness, lower arc = volume. Sliding UP always increases value.
-    if (topFrac <= 0.5) {
-      const value = Math.min(
-        1,
-        Math.max(0, (BRIGHTNESS_BOT_FRAC - topFrac) / (BRIGHTNESS_BOT_FRAC - BRIGHTNESS_TOP_FRAC))
-      );
-      return { kind: 'slider', sliderType: 'brightness', value };
-    } else {
-      const value = Math.min(
-        1,
-        Math.max(0, (VOLUME_BOT_FRAC - topFrac) / (VOLUME_BOT_FRAC - VOLUME_TOP_FRAC))
-      );
-      return { kind: 'slider', sliderType: 'volume', value };
-    }
+    return {
+      kind: 'slider',
+      sliderType: 'volume',
+      value: sliderLevel(topFrac, VOLUME_TOP_FRAC, VOLUME_BOT_FRAC),
+    };
   }
 
   // Flick-to-select directional forgiveness when overshooting past sliders/outer ring

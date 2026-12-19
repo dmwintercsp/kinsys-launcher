@@ -99,6 +99,24 @@ public class LauncherTest {
         }
     }
 
+    @Test public void brightnessUsesSystemMinimumWithoutTurningScreenOff() throws Exception {
+        var app = org.robolectric.RuntimeEnvironment.getApplication();
+        var bridge = new KintoNativeBridge(app, js -> kotlin.Unit.INSTANCE);
+        WriteAccess.allowed = true;
+        try {
+            for (double level : new double[]{1.0, 0.5, 0.08, 0.03, 0.0, -0.1}) {
+                assertTrue(bridge.setBrightness(level));
+                int expected = Math.max(1, (int) Math.round(255 * level));
+                assertEquals(expected, Settings.System.getInt(app.getContentResolver(),
+                    Settings.System.SCREEN_BRIGHTNESS));
+                double readback = new JSONObject(bridge.getSystemState()).getDouble("brightness");
+                assertEquals(expected == 1 ? 0.0 : expected / 255.0, readback, 0.00001);
+            }
+        } finally {
+            WriteAccess.allowed = false;
+        }
+    }
+
     @Test public void homeHostsLocalWebAppAndDeviceBridge() throws Exception {
         Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
         try (var controller = Robolectric.buildActivity(MainActivity.class, home).setup()) {

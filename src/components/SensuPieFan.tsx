@@ -49,8 +49,8 @@ import {
 } from '../utils/edgeControlGeometry';
 import {
   arcSegmentForFractionRange,
-  BRIGHTNESS_BOT_FRAC,
-  BRIGHTNESS_TOP_FRAC,
+  brightnessTrack,
+  sliderLevel,
   buildAnnularSectorSvgPath,
   buildArcSvgPath,
   type CurvedSliderType,
@@ -589,8 +589,7 @@ export function SensuPieFan({
 
   const iconClearanceDeg = Math.max(5.8, (19.5 / Math.max(120, sliderMidR)) * (180 / Math.PI));
 
-  const bTop = sliderMode === 'brightness' ? 0.07 : BRIGHTNESS_TOP_FRAC;
-  const bBot = sliderMode === 'brightness' ? 0.93 : BRIGHTNESS_BOT_FRAC;
+  const { top: bTop, bottom: bBot } = brightnessTrack(sliderMode);
   const bTrackArc = arcSegmentForFractionRange(edge, bTop, bBot);
   const bFilledTop = bBot - brightness * (bBot - bTop);
   const bFillArc = arcSegmentForFractionRange(edge, bFilledTop, bBot);
@@ -693,10 +692,10 @@ export function SensuPieFan({
     const norm = Math.min(1, Math.max(0, rel / FAN_SWEEP_DEG));
     const topFrac = edge === 'left' ? norm : 1 - norm;
     if (type === 'brightness') {
-      const val = Math.min(1, Math.max(0.12, (bBot - topFrac) / (bBot - bTop)));
+      const val = sliderLevel(topFrac, bTop, bBot);
       onScrubSlider('brightness', val);
     } else {
-      const val = Math.min(1, Math.max(0, (vBot - topFrac) / (vBot - vTop)));
+      const val = sliderLevel(topFrac, vTop, vBot);
       onScrubSlider('volume', val);
     }
   };
@@ -711,8 +710,7 @@ export function SensuPieFan({
     const overlayBounds = overlayRef.current?.getBoundingClientRect();
     if (!overlayBounds) return;
     const localY = clientY - overlayBounds.top;
-    const raw = (sliderRect.bottomY - localY) / Math.max(1, sliderRect.bottomY - sliderRect.topY);
-    const val = Math.min(1, Math.max(type === 'brightness' ? 0.12 : 0, raw));
+    const val = sliderLevel(localY, sliderRect.topY, sliderRect.bottomY);
     onScrubSlider(type, val);
   };
 

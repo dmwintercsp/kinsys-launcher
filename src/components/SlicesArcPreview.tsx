@@ -24,8 +24,7 @@ import {
 } from '../utils/arcSkins';
 import { buildFacetedBladeSvgPath } from '../utils/edgeControlGeometry';
 import {
-  BRIGHTNESS_BOT_FRAC,
-  BRIGHTNESS_TOP_FRAC,
+  brightnessTrack,
   FAN_SWEEP_DEG,
   VOLUME_BOT_FRAC,
   VOLUME_TOP_FRAC,
@@ -187,8 +186,7 @@ export function SlicesArcPreview({
   const bLevel = 0.76;
   const vLevel = 0.62;
 
-  const bTop = sliderMode === 'brightness' ? 0.08 : BRIGHTNESS_TOP_FRAC;
-  const bBot = sliderMode === 'brightness' ? 0.92 : BRIGHTNESS_BOT_FRAC;
+  const { top: bTop, bottom: bBot } = brightnessTrack(sliderMode);
   const bTrack = arcSegmentForFractionRange('right', bTop, bBot);
   const bFillTop = bBot - bLevel * (bBot - bTop);
   const bFill = arcSegmentForFractionRange('right', bFillTop, bBot);

@@ -1369,7 +1369,7 @@ export function AndroidPhoneStage({
       if (allowSliderScrub) {
         if (practiceMode) setPracticeSliderTried(true);
         if (hit.sliderType === 'brightness') {
-          onScrubBrightness(Math.max(0.12, hit.value));
+          onScrubBrightness(hit.value);
         } else {
           onScrubVolume(hit.value);
         }
@@ -1845,7 +1845,7 @@ export function AndroidPhoneStage({
     triggerTactileFeedback('tick', config.hapticsEnabled);
     if (practiceMode) setPracticeSliderTried(true);
     if (type === 'brightness') {
-      onScrubBrightness(Math.max(0.12, value));
+      onScrubBrightness(value);
     } else {
       onScrubVolume(value);
     }

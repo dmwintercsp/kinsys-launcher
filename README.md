@@ -106,3 +106,7 @@ Open **Kinto Settings → Arc → ✦ Design**. Try “Social media, gaming and 
 If Arc differs on Home and in another app, check **Kinto Settings → Arc**. When another Kinto build is installed, expand the notice to check which build owns Home and open Android's overlay controls. Use **Kinto Preview** as Home and disable **Appear on top** for **KinSys Arc Test**. Each installation has its own data and overlay permission. The notice detects installed builds and reports this app's own grant. It cannot tell whether a different app is currently drawing or change that app's permissions.
 
 Home, the detached overlay fan and its handles use the same configuration reader. Home rechecks the saved layout on resume. The overlay refreshes on reattachment and synchronously checks for changes before the first gesture event. The ordinary storage listener still handles live changes and explicit pins from the overlay drawer.
+
+## Kinto Preview 1.13.2 · Arc brightness
+
+Curved and vertical brightness controls use the full slider range on Home and over apps. The bottom of the track requests Android's minimum manual brightness (1 on the 1–255 scale), displayed as 0%. The brightness-only arc uses the same endpoints for rendering and touch. As before, adjusting brightness requires Modify system settings and selects manual brightness.
