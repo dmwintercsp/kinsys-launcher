@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 28,
-  "versionName": "1.13.3",
-  "size": 18747867,
-  "sha256": "f63d1244e18ed9ff88314b899252d7b4a5fc6be049e31498a8e379bbad9c0415",
+  "versionCode": 29,
+  "versionName": "1.14.0",
+  "size": 18760155,
+  "sha256": "4050842a07cd22945fbcfc861633eb1c5a1f59d325cc0807ae033edc00b3f763",
   "parts": 27,
-  "notes": "Sudoku now deselects a digit in one tap. Release the active number after placement without erasing your answer or adding undo steps. Repeated entry, pencil marks and dedicated erase gestures remain available."
+  "notes": "Nano skips unreadable replies without stalling other reviews. Test Gemini Nano checks classification and retries failed reviews. Shield diagnostics separates Brief filtering from confirmed Android removals. Test Shield posts one silent notification to check both paths without affecting your counts."
 }
