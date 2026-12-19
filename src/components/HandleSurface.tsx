@@ -1,27 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { DEFAULT_LAUNCHER_CONFIG, WALLPAPERS } from '../data/apps';
-import type { LauncherConfig } from '../types/launcher';
-import { sanitizeStoredConfig } from '../utils/launcherState';
+import { useEffect, useMemo } from 'react';
+import { WALLPAPERS } from '../data/apps';
+import { useLauncherConfig } from '../utils/useLauncherConfig';
 import { getVaneThemePalette } from '../utils/vaneThemes';
 import { EdgeHandleVisual } from './EdgeHandleVisual';
-
-const STORAGE_KEY = 'sensu_launcher_config_v3';
-const LEGACY_STORAGE_KEY = 'sensu_launcher_config_v2';
-
-/** Same stored-config load the main app performs (localStorage is
- *  shared across the app's WebViews, so this surface sees the user's
- *  real settings). */
-function loadConfig(): LauncherConfig {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) return sanitizeStoredConfig(JSON.parse(raw));
-    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (legacy) return sanitizeStoredConfig(JSON.parse(legacy));
-  } catch {
-    // Fall through to defaults.
-  }
-  return DEFAULT_LAUNCHER_CONFIG;
-}
 
 /**
  * The always-on-top tab surface (?surface=handle).
@@ -33,12 +14,7 @@ function loadConfig(): LauncherConfig {
  * overlay (?surface=arc). Identical because it is the same code.
  */
 export function HandleSurface() {
-  const [config, setConfig] = useState(loadConfig);
-  useEffect(() => {
-    const sync = () => setConfig(loadConfig());
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, []);
+  const [config] = useLauncherConfig(false);
   const wallpaper = useMemo(
     () => WALLPAPERS.find((w) => w.id === config.wallpaperId) ?? WALLPAPERS[0],
     [config.wallpaperId]

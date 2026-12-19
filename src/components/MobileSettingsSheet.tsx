@@ -1,3 +1,4 @@
+import { ArcSetup } from './ArcSetup';
 import { useEffect, useMemo, useState } from 'react';
 import { isNativeShell } from '../utils/nativeBridge';
 import {ArcDesigner} from "./ArcDesigner";
@@ -442,6 +443,7 @@ export function MobileSettingsSheet({
           </>}
         </SettingsPage> :
       <div className="w-full max-w-[720px] mx-auto flex-1 min-h-0 flex flex-col overflow-hidden">
+        <ArcSetup/>
         {/* Compact Segmented Header */}
         <div className="flex items-center gap-2 px-4 pb-3 border-b border-white/[0.08]">
           <div

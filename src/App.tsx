@@ -49,7 +49,6 @@ import {
   moveAppInRing,
   pinAppToRing,
   recordRecentApp,
-  sanitizeStoredConfig,
   toggleAppInRing,
 } from './utils/launcherState';
 import {
@@ -98,44 +97,13 @@ import OnboardingSheet, { isOnboardingComplete } from './components/OnboardingSh
 import { RingEditorPanel } from './components/RingEditorPanel';
 import { StudioHomePanel } from './components/StudioHomePanel';
 
-const STORAGE_KEY = 'sensu_launcher_config_v3';
+import { useLauncherConfig, loadInitialConfig, storeConfig } from './utils/useLauncherConfig';
 /** True when this page instance lives in the always-on-top Arc overlay
  *  window (?surface=arc): render only the stage, transparent, and let
  *  the native side collapse the window when the pie closes. */
 const ARC_MODE =
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('surface') === 'arc';
-const LEGACY_STORAGE_KEY = 'sensu_launcher_config_v2';
-
-function loadInitialConfig(): LauncherConfig {
-  if (typeof window === 'undefined') return DEFAULT_LAUNCHER_CONFIG;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      const current = sanitizeStoredConfig(saved);
-      // Upgrade the previous default once. A later selection of Glass must stick.
-      if (!saved?.arcDesignVersion && current.arcSkin === 'glass' &&
-          current.theme === 'opalescent' && current.edgeControlStyle === 'orbit') {
-        return { ...current, arcSkin: 'graphite' };
-      }
-      return current;
-    }
-    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (legacy) {
-      const parsed = sanitizeStoredConfig(JSON.parse(legacy));
-      return {
-        ...parsed,
-        edgeControlStyle: DEFAULT_LAUNCHER_CONFIG.edgeControlStyle,
-        handleShape: DEFAULT_LAUNCHER_CONFIG.handleShape,
-      };
-    }
-    return DEFAULT_LAUNCHER_CONFIG;
-  } catch {
-    return DEFAULT_LAUNCHER_CONFIG;
-  }
-}
-
 const NAV_ITEMS: { id: StudioTab; label: string }[] = [
   { id: 'home', label: 'Home' },
   { id: 'rings', label: 'Ring Editor' },
@@ -164,7 +132,7 @@ export default function App() {
   // desktop Studio layout is for the web preview only. (An unfolded
   // Fold crossed the width breakpoint and showed the Studio page.)
   const isStudioLayout = useIsStudioLayout() && !isNativeShell();
-  const [config, setConfig] = useState<LauncherConfig>(loadInitialConfig);
+  const [config, setConfig] = useLauncherConfig(!ARC_MODE);
   const [activeTab, setActiveTab] = useState<StudioTab>('home');
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [practiceMode, setPracticeMode] = useState(false);
@@ -238,14 +206,6 @@ export default function App() {
     }, 2600);
   };
 
-  useEffect(() => {
-    try {
-      if (!ARC_MODE) window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...config, arcDesignVersion: 2 }));
-    } catch {
-      // Ignore storage quota or private mode errors
-    }
-  }, [config]);
-
   const [installedApps, setInstalledApps] = useState(() => isNativeShell() ? catalog.filter(a => a.id === 'sudoku') : catalog);
   useEffect(() => {
     if (!isNativeShell()) return;
@@ -301,15 +261,6 @@ export default function App() {
   // no-ops natively until the overlay grant exists).
   useEffect(() => {
     if (isNativeShell() && !ARC_MODE) nativeStartArcOverlay();
-  }, []);
-
-  // Home and the overlay drawer can both pin apps. Follow same-origin changes.
-  useEffect(() => {
-    const sync = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY) setConfig(loadInitialConfig());
-    };
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
   }, []);
 
   // Arc overlay page: the native side asks for the pie via
@@ -564,7 +515,7 @@ export default function App() {
   const handlePinApp = (appId: string, target: RingTarget) => {
     if (ARC_MODE) {
       const next = pinAppToRing(loadInitialConfig(), appId, target);
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...next, arcDesignVersion: 2 }));
+      storeConfig(next);
       setConfig(next);
     } else setConfig(prev => pinAppToRing(prev, appId, target));
   };

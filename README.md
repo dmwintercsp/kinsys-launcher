@@ -100,3 +100,9 @@ Open **Kinto Settings → Arc → ✦ Design**. Try “Social media, gaming and 
 - Designed remembers an ordered package list. Adaptive sorts within a group by local launches. Contextual promotes likely next apps and can suggest a saved layout in the designer. Switching layouts requires your input. App groups use installed packages, Android categories, labels and Kinto Intelligence exclusions. A missing group or app routes to All Apps. With learning off, launch history and predictions are ignored.
 - Explicit requests use local rules. For ambiguous requests, the existing on-device Nano bridge can propose a list of known categories when ready. Unsupported output and timeouts fall back to rules. Generated commands and arbitrary package names are rejected. Dictation requires microphone access and an available on-device recognizer on Android 12 or later. The mic fills the editable prompt. No cloud speech or model fallback is used.
 - To update from Kinto Preview 1.12.0, use **Kinto Settings → Software update** in the Preview app. Keep the installed app and its data.
+
+## Kinto Preview 1.13.1 · One Arc layout
+
+If Arc differs on Home and in another app, check **Kinto Settings → Arc**. When another Kinto build is installed, expand the notice to check which build owns Home and open Android's overlay controls. Use **Kinto Preview** as Home and disable **Appear on top** for **KinSys Arc Test**. Each installation has its own data and overlay permission. The notice detects installed builds and reports this app's own grant. It cannot tell whether a different app is currently drawing or change that app's permissions.
+
+Home, the detached overlay fan and its handles use the same configuration reader. Home rechecks the saved layout on resume. The overlay refreshes on reattachment and synchronously checks for changes before the first gesture event. The ordinary storage listener still handles live changes and explicit pins from the overlay drawer.

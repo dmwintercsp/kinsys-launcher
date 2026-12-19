@@ -602,6 +602,34 @@ class KintoNativeBridge(
         }
     }
 
+    /** Report installation and Home role separately. An installed sibling is
+     * not proof that it holds overlay permission or has a running service. */
+    @JavascriptInterface
+    fun getArcSetup(): String {
+        val pm = context.packageManager
+        val own = context.packageName
+        val home = runCatching {
+            pm.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        }.getOrNull()
+        val others = JSONArray()
+        for (id in listOf("com.kintolauncher.kinsys.arc", "com.kintolauncher.kinsys.preview",
+                "com.kintolauncher.kinsys.test", "com.kintolauncher")) {
+            if (id == own) continue
+            val app = runCatching { pm.getApplicationInfo(id, 0) }.getOrNull() ?: continue
+            if (app.enabled) others.put(app.loadLabel(pm).toString())
+        }
+        val homeName = if (home == null || home == "android") null else runCatching {
+            pm.getApplicationInfo(home, 0).loadLabel(pm).toString()
+        }.getOrNull()
+        return JSONObject()
+            .put("current", context.applicationInfo.loadLabel(pm).toString())
+            .put("home", homeName.orEmpty())
+            .put("isHome", home == own)
+            .put("overlay", Settings.canDrawOverlays(context))
+            .put("others", others).toString()
+    }
+
     /** Asks Android to make Kinto the default home app (system dialog). */
     @JavascriptInterface
     fun requestDefaultHome() {
@@ -693,6 +721,9 @@ class KintoNativeBridge(
     @JavascriptInterface
     fun openGrant(kind: String) {
         when (kind) {
+            "overlay-list" -> openSystemIntent {
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
             "overlay" -> openSystemIntent {
                 Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
                     .setData(Uri.parse("package:" + context.packageName))

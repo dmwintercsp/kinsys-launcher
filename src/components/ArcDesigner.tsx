@@ -107,7 +107,7 @@ export function ArcDesigner({config,apps,wallpaper,update}:Props) {
     try {localStorage.setItem(undoKey,JSON.stringify([previous]))}
     catch{setMessage('Could not save your previous layout. Nothing changed.');return}
     setUndo(previous);update(layoutOf(next));cancel();
-    setMessage(restoring?'Previous layout restored.':'Applied to Home and the Arc overlay.');
+    setMessage(restoring?'Previous layout restored.':'Layout applied in this build.');
     root.current?.scrollTo({top:0});
   }
   function save(next:Profile[]){

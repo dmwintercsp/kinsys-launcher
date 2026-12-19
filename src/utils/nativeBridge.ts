@@ -59,6 +59,7 @@ interface KintoNativeBridge {
   /** JSON string: { status: available|downloadable|downloading|unavailable, downloading } */
   getAiStatus(): string;
   arcVoice?(start:boolean):void;
+  getArcSetup?(): string;
   aiDownload(): void;
   /** Async: result arrives through window.__kintoAiResolve(requestId, payloadJson). */
   aiGenerate(requestId: string, prompt: string): void;
@@ -818,6 +819,7 @@ export function nativeOpenGrant(
     | 'security'
     | 'home'
     | 'overlay'
+    | 'overlay-list'
     | 'audio'
     | 'location',
 ): void {

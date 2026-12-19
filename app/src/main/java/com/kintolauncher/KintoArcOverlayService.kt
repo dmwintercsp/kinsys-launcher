@@ -79,7 +79,7 @@ class KintoArcOverlayService : Service() {
         val manage = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
         val notification = Notification.Builder(this, channel.id)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Kinto over other apps")
+            .setContentTitle("${applicationInfo.loadLabel(packageManager)} over other apps")
             .setContentText("Tap to manage the edge handle permission.")
             .setContentIntent(PendingIntent.getActivity(this, 0, manage, PendingIntent.FLAG_IMMUTABLE))
             .setOngoing(true)
@@ -186,6 +186,9 @@ class KintoArcOverlayService : Service() {
         for (side in sides) {
             val web = handles.getOrPut(side) { createSurface(side) }
             web.alpha = 1f
+            if (web.parent == null) {
+                web.evaluateJavascript("window.dispatchEvent(new Event('kinsys-arc-sync'))", null)
+            }
             try {
                 if (web.parent == null) wm.addView(web, handleParams(side))
                 else wm.updateViewLayout(web, handleParams(side))
@@ -197,6 +200,7 @@ class KintoArcOverlayService : Service() {
         }
         // Load offscreen so an initial swipe does not have to wait for Vite.
         if (fan == null) fan = createSurface(null)
+        else if (pageReady) fan?.evaluateJavascript("window.dispatchEvent(new Event('kinsys-arc-sync'))", null)
     }
 
     private fun createSurface(side: String?): WebView {
@@ -363,7 +367,11 @@ class KintoArcOverlayService : Service() {
         val detail = "{phase:'$phase',edge:'${d.side}'," +
             "startX:${(d.startX-location[0])/density},startY:${(d.startY-location[1])/density}," +
             "x:${(d.x-location[0])/density},y:${(d.y-location[1])/density}}"
-        val js = "window.dispatchEvent(new CustomEvent('kinsys-arc-pointer',{cancelable:true,detail:$detail}))"
+        // Detached WebViews can miss storage events. Refresh in the same JS
+        // turn before hit testing starts. No extra round trip during a drag.
+        val refreshLayout = if (phase == "start")
+            "window.dispatchEvent(new Event('kinsys-arc-sync'));" else ""
+        val js = refreshLayout + "window.dispatchEvent(new CustomEvent('kinsys-arc-pointer',{cancelable:true,detail:$detail}))"
         val token = generation
         web.evaluateJavascript(js) { unhandled ->
             if (unhandled != "false" && expanded && token == generation) collapse()

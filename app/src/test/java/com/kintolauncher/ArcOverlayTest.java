@@ -23,6 +23,28 @@ import static org.robolectric.Shadows.shadowOf;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 35)
 public class ArcOverlayTest {
+    @Test public void siblingInstallIsDistinctFromOurOverlayGrant() throws Exception {
+        var app = org.robolectric.RuntimeEnvironment.getApplication();
+        String sibling = app.getPackageName().endsWith(".arc")
+            ? "com.kintolauncher.kinsys.preview" : "com.kintolauncher.kinsys.arc";
+        var info = new PackageInfo();
+        info.packageName = sibling;
+        info.applicationInfo = new ApplicationInfo();
+        info.applicationInfo.packageName = sibling;
+        info.applicationInfo.nonLocalizedLabel = "Second installation";
+        shadowOf(app.getPackageManager()).installPackage(info);
+        var bridge = new KintoNativeBridge(app, js -> kotlin.Unit.INSTANCE);
+        ShadowSettings.setCanDrawOverlays(false);
+        var setup = new org.json.JSONObject(bridge.getArcSetup());
+        assertTrue(setup.getJSONArray("others").toString().contains("Second installation"));
+        assertFalse(setup.getBoolean("overlay"));
+        assertEquals(bridge.isDefaultHome(), setup.getBoolean("isHome"));
+        try {
+            ShadowSettings.setCanDrawOverlays(true);
+            assertTrue(new org.json.JSONObject(bridge.getArcSetup()).getBoolean("overlay"));
+        } finally { ShadowSettings.setCanDrawOverlays(false); }
+    }
+
     @Test public void noOverlayWithoutGrant() {
         ShadowSettings.setCanDrawOverlays(false);
         var controller = Robolectric.buildService(KintoArcOverlayService.class).create();
@@ -72,6 +94,9 @@ public class ArcOverlayTest {
             arc.handlePrefs(service).edit().putString("side", "both").commit();
             arc.setLauncherForeground(false);
             assertEquals(2, windows.getViews().size());
+            // Reusing the detached fan must refresh slices even when the tab
+            // position and other Android window settings did not change.
+            assertTrue(shadowOf(fan).getLastEvaluatedJavascript().contains("kinsys-arc-sync"));
             arc.handlePrefs(service).edit().putBoolean("edgePanel", true).commit();
             arc.setLauncherForeground(false);
             assertEquals(2, windows.getViews().size());
