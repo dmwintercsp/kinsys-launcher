@@ -500,6 +500,22 @@ class KintoNativeBridge(
     @JavascriptInterface fun sendAlertReply(id:String, revision:Long, text:String):Boolean =
         isNotificationAccessGranted() && unlocked() && KintoNotificationListener.reply(id,revision,context,text)
 
+    @Volatile private var testQueued = false
+    @JavascriptInterface fun shieldTestStatus():String =
+        if (testQueued) """{"stage":"starting","message":"Starting test…"}""" else ShieldTest.status
+    @JavascriptInterface fun startShieldTest():Boolean {
+        val host = activity ?: return false
+        if (!unlocked()) return false
+        testQueued = true
+        val queued = mainHandler.post {
+            try {
+                if (!host.isDestroyed && !host.isFinishing) ShieldTest.start(host)
+            } finally { testQueued = false }
+        }
+        if (!queued) testQueued = false
+        return queued
+    }
+
     @JavascriptInterface fun shadeHistory():String = NativeShield.history(context)
 
     @JavascriptInterface fun drawerSearchAction(kind:String):Boolean = runCatching {

@@ -29,6 +29,12 @@ class MainActivity : Activity() {
             "https://appassets.androidplatform.net/assets/www/index.html"
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == ShieldTest.PERMISSION)
+            ShieldTest.permissionResult(this,grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+
     private var homeInsets = androidx.core.graphics.Insets.NONE
     private var settingsPending = false
     private var pageLoaded = false

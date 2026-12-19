@@ -2,18 +2,18 @@ import {useEffect, useRef, useState} from 'react';
 import {ArrowUp, ChevronDown, ChevronRight, EyeOff, ShieldCheck, Sparkles, X} from 'lucide-react';
 import type { InstalledApp } from '../types/launcher';
 import type { AuraBriefPriorityItem } from '../utils/auraOrbital';
-import {getKintoNative,nativeAiDownload, nativeAiGenerate, nativeOpenGrant} from '../utils/nativeBridge';
+import {type NativeNotification,getKintoNative,nativeAiDownload, nativeAiGenerate, nativeOpenGrant} from '../utils/nativeBridge';
 import {findAlertAnswers} from '../utils/intelligence';
 import {nanoFailure} from '../utils/nanoReview';
-import {auditKey} from '../utils/solicitationShield';
+import {auditKey,filterBrief,shieldCounts} from '../utils/solicitationShield';
 import {useKinto} from './useIntelligence';
 import {AppIconGlyph} from './AppIconGlyph';
 import './intelligence.css';
 
 function ModelStatus() {
   const {model,check,busy,failed,diagnostics} = useKinto();
-  const label = {checking:'Checking Gemini Nano…', available:failed ? 'Nano review limited · Local rules active' :
-      busy ? 'Gemini Nano reviewing…' : diagnostics.reviewed ? 'Gemini Nano active' : 'Gemini Nano available',
+  const label = {checking:'Checking Gemini Nano…', available:busy ? 'Gemini Nano reviewing…' :
+      failed ? 'Nano active · Some alerts use local rules' : diagnostics.reviewed ? 'Gemini Nano active' : 'Gemini Nano available',
     unavailable:'Gemini Nano unavailable', downloadable:'Gemini Nano needs a download',
     downloading:'Downloading Gemini Nano…'}[model];
   return <div className="ki-status">
@@ -81,7 +81,7 @@ function ShieldLog() {
         const live = snapshot.find(n=>n.packageName===entry.packageName && auditKey(n)===entry.key);
         return <div key={entry.key} className="ki-log-row">
           <strong>{entry.appLabel}</strong>
-          <small>{entry.dismissed?'Shade cleared':'Brief only'} · {entry.detail ?? (entry.reason==='FREE_KEYWORD'?'Keyword':'Outreach or digest')} · {new Date(entry.postedAt).toLocaleString()}</small>
+          <small>{entry.dismissed?'Shade cleared':entry.failure==='timeout'?'Removal unconfirmed':entry.failure?'Dismissal failed':'Brief only'} · {entry.detail ?? (entry.reason==='FREE_KEYWORD'?'Keyword':'Outreach or digest')} · {new Date(entry.postedAt).toLocaleString()}</small>
           {live && <p>{[live.title,live.text].filter(Boolean).join(' · ')}</p>}
           {entry.senderKey && <button type="button" onClick={()=>allowSender(entry)}>Allow sender</button>}
           <button type="button" onClick={()=>allowApp(entry.packageName)}>Allow / Whitelist App</button>
@@ -91,8 +91,56 @@ function ShieldLog() {
   </div>;
 }
 
+type TestStatus = {stage?:string;message?:string;entry?:NativeNotification;requested?:boolean};
+function getTestStatus():TestStatus {
+  try { return JSON.parse(getKintoNative()?.shieldTestStatus?.() || '{}') }
+  catch { return {stage:'failed',message:'Couldn’t read the Android test result.'} }
+}
+
+function ShieldDiagnostics() {
+  const {memory,shieldedEntries,access}=useKinto();
+  const [result,setResult]=useState(getTestStatus);
+  const running=['starting','posted','permission','requested'].includes(result.stage ?? '');
+  useEffect(()=>{
+    if (!running) return;
+    const poll=window.setInterval(()=>setResult(getTestStatus()),300);
+    return ()=>window.clearInterval(poll);
+  },[running]);
+  const counts=shieldCounts(shieldedEntries,memory.shieldedEntries);
+  const test=()=>{
+    if (getKintoNative()?.startShieldTest?.()) setResult({stage:'starting',message:'Starting test…'});
+    else setResult({stage:'blocked',message:'Open Kinto Settings from your unlocked Home screen.'});
+  };
+  const help=!memory.brief ? 'Turn on Notification brief below.' :
+    access!=='ready' ? 'Check Notification access below and wait for Android to connect.' :
+    !memory.dismissPromosSince ? 'Turn on Android dismissal above to test removal.' : '';
+  // Run the same Brief filter on the real listener payload in isolation.
+  // Never add a diagnostic alert to the user's feed, audit log or Nano queue.
+  const filtered=result.entry && filterBrief([result.entry],memory).blocked.length===1;
+  const passed=result.stage==='confirmed' && filtered && result.requested;
+  return <section className="ki-diagnostics ki-shield-check" aria-label="Shield diagnostics">
+    <header><strong>Shield diagnostics</strong>
+      <button type="button" disabled={running} onClick={test}>{running?'Testing…':'Test Shield'}</button>
+    </header>
+    <dl>{[
+      ['Detected',counts.detected],['Filtered from Brief',counts.filtered],
+      ['Dismissed from Android',counts.dismissed],['Dismissal failed',counts.failed],
+    ].map(([label,count])=><div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>
+    <p>Last 30 Shield log entries. Android may clear an alert before Brief sees it. Failed includes unconfirmed requests.</p>
+    <p>One silent test notification checks both filters. It stays out of your history and counts.</p>
+    <div role="status" aria-live="polite">
+      {result.stage && <div className={'ki-test-result '+(passed?'passed':running?'running':'issue')}>
+        <strong>{passed?'Passed':running?'Testing Shield':result.stage==='blocked'?'Test unavailable':'Test incomplete'}</strong>
+        {result.entry && <span>Listener received · {filtered?'Brief filtered':'Brief filter missed'}</span>}
+        <span>{result.message}</span>
+      </div>}
+      {help && !running && <p>{help}</p>}
+    </div>
+  </section>;
+}
+
 export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
-  const {memory,change,suggestions,hideApp,model,outcome,diagnostics,snapshot,access,nanoIssue,testNano,testing,testResult,paused} = useKinto();
+  const {memory,change,suggestions,hideApp,model,outcome,diagnostics,snapshot,access,nanoIssue,retryFailed,testNano,testing,testResult,paused} = useKinto();
   const [confirm,setConfirm] = useState(false);
   const option = (key:'learning'|'brief',label:string,description:string) =>
     <button type="button" role="switch" aria-label={label} aria-checked={memory[key]}
@@ -146,6 +194,7 @@ export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
         </span><span className="ks-switch"><i/></span>
       </button>
     </div>}
+    <ShieldDiagnostics/>
     {memory.shieldSenders.length>0 && <><h3>Allowed senders</h3>
       <div className="ks-group">{memory.shieldSenders.map(s=>
         <button key={s.senderKey} onClick={()=>change({shieldSenders:memory.shieldSenders.filter(e=>e.senderKey!==s.senderKey)})}>
@@ -161,9 +210,12 @@ export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
       <ModelStatus/>
       {model==='available' && <button disabled={testing} onClick={testNano}>
         <span className="grow text-left">{testing ? 'Testing Nano…' : 'Test Gemini Nano'}
-          <small role="status">{testResult || 'Run a short generation test on this phone without any alert text.'}</small>
-          {nanoIssue && <small>Last review · {nanoIssue}{paused && ' · Automatic retries paused'}</small>}
+          <small role="status">{testResult || 'Check the review format without using your notifications. A pass retries failed reviews.'}</small>
         </span><Sparkles size={16}/></button>}
+      {diagnostics.failures>0 && model==='available' && <button onClick={retryFailed} disabled={testing}>
+        <span className="grow text-left">Retry failed reviews · {diagnostics.failures}
+          <small>{nanoIssue} · {paused?'Service retry paused temporarily':'Local rules cover skipped alerts'}</small>
+        </span><ChevronRight size={16}/></button>}
       {option('brief','Notification brief','Show up to 12 recent active notifications. Nano can identify urgent messages, upcoming events and outreach.')}
       {memory.brief && <button onClick={()=>nativeOpenGrant('notifications')}>
         <span className="text-left grow">Notification access<small><BriefStatus/></small></span><ChevronRight size={16}/></button>}
@@ -176,7 +228,7 @@ export function IntelligenceSettings({apps}:{apps:InstalledApp[]}) {
       <dl>{[
         ['App actions',snapshot.reduce((sum,n)=>sum+(n.links?.length||0),0)],['Reply enabled',snapshot.filter(n=>n.canReply).length],
         ['Received',diagnostics.received],['Hidden',diagnostics.hidden],
-        ['System excluded',diagnostics.excluded-diagnostics.hidden],['Shielded',diagnostics.shielded],
+        ['System excluded',diagnostics.excluded-diagnostics.hidden],['Filtered from active Brief',diagnostics.shielded],
         ['Eligible',diagnostics.eligible],['Shown in Brief',diagnostics.displayed],
         ['Reviewed by Nano',diagnostics.reviewed],['Awaiting review',diagnostics.pending],
         ['Review failed',diagnostics.failures],

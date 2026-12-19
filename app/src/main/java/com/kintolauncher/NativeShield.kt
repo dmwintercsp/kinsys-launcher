@@ -51,13 +51,13 @@ object NativeShield {
     private fun log(c:Context) = c.getSharedPreferences("shade-audit",Context.MODE_PRIVATE)
     fun history(c:Context):String = log(c).getString("entries","[]") ?: "[]"
 
-    // Only confirmed listener removals go here. Keep no cleartext sender or message.
-    fun record(c:Context, n:JSONObject, reason:String) {
+    // One outcome per alert. Keep no cleartext sender or message.
+    fun record(c:Context, n:JSONObject, reason:String, failure:String? = null) {
         val raw = JSONArray().put(n.getString("packageName")).put(n.getString("id")).put(n.getLong("firstSeen")).toString().replace("\\/","/")
         var hash = 2166136261L.toInt()
         raw.codePoints().forEach { hash = (hash xor Character.toChars(it)[0].code) * 16777619 }
         val key = "%08x".format(hash)
-        val row = JSONObject().put("key",key).put("reason","FREE_KEYWORD").put("detail",reason).put("dismissed",true)
+        val row = JSONObject().put("key",key).put("reason","FREE_KEYWORD").put("detail",reason).put("dismissed",failure==null).put("failure",failure)
         for (field in listOf("postedAt","appLabel","packageName","senderKey")) row.put(field,n.opt(field))
         val previous = runCatching { JSONArray(history(c)) }.getOrDefault(JSONArray())
         val next = JSONArray().put(row)

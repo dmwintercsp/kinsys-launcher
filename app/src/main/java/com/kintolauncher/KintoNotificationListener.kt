@@ -38,7 +38,6 @@ class KintoNotificationListener : NotificationListenerService() {
             recent.keys.retainAll(keys)
             intents.keys.retainAll(keys)
             actions.keys.retainAll(keys)
-            dismissals.keys.retainAll(keys)
         }
         active.sortedBy { it.postTime }.forEach { capture(it, true) }
         connected = true
@@ -63,7 +62,8 @@ class KintoNotificationListener : NotificationListenerService() {
 
     private fun capture(sbn: StatusBarNotification, refreshing: Boolean) {
         val notification = sbn.notification ?: return
-        if (sbn.packageName == packageName) return
+        val selfTest = sbn.packageName == packageName
+        if (selfTest && (refreshing || !ShieldTest.matches(this,sbn))) return
         val old = synchronized(recent) { recent[sbn.key] }
         if (refreshing && old?.optLong("postedAt") == sbn.postTime) return
         val extras = notification.extras
@@ -101,6 +101,10 @@ class KintoNotificationListener : NotificationListenerService() {
         entry.put("category", notification.category)
         entry.put("canOpen", contentIntent?.isActivity == true)
         entry.put("clearable", sbn.isClearable)
+        if (selfTest) {
+            ShieldTest.receive(this,entry)
+            return
+        }
         // Sender exceptions are scoped to the app and conversation title.
         // Never persist raw titles, message text, notification keys or codes.
         val email = notification.category==Notification.CATEGORY_EMAIL || sbn.packageName=="com.google.android.gm"
@@ -121,10 +125,18 @@ class KintoNotificationListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?, ranking: RankingMap?, reason:Int) {
         val key = sbn?.key ?: return
+        if (sbn.packageName == packageName) {
+            ShieldTest.removed(this,sbn,reason)
+            return
+        }
+        val attempt = dismissals[key]
+        if (attempt != null && attempt.first.optLong("postedAt") == sbn.postTime) {
+            dismissals.remove(key)
+            if (reason == REASON_LISTENER_CANCEL) NativeShield.record(this,attempt.first,attempt.second)
+            // A swipe, replacement or withdrawal by the source app is not a Shield dismissal.
+            changed()
+        }
         if (synchronized(recent) { recent[key]?.optLong("postedAt") } != sbn.postTime) return
-        val confirmed = synchronized(recent) { dismissals.remove(key) }
-        if (confirmed!=null && reason==REASON_LISTENER_CANCEL && confirmed.first.optLong("postedAt")==sbn.postTime)
-            NativeShield.record(this,confirmed.first,confirmed.second)
         onNotificationRemoved(sbn)
     }
 
@@ -182,12 +194,31 @@ class KintoNotificationListener : NotificationListenerService() {
                 val settings = runCatching { JSONObject(raw) }.getOrNull() ?: return@post
                 val reason = NativeShield.reason(entry,settings,System.currentTimeMillis()) ?: return@post
                 if (dismissals.containsKey(id)) return@post
-                val live = runCatching { listener.getActiveNotifications(arrayOf(id))?.singleOrNull() }.getOrNull()
-                if (live?.key == id && live.postTime == entry.optLong("postedAt") && live.isClearable) {
-                    dismissals[id] = entry to reason
-                    runCatching { listener.cancelNotification(id) }.onFailure { dismissals.remove(id) }
+                val attempt = entry to reason
+                dismissals[id] = attempt
+                fun failed(cause: String) {
+                    if (dismissals[id] !== attempt) return
+                    dismissals.remove(id)
+                    NativeShield.record(listener,entry,reason,cause)
+                    changed()
                 }
+                if (!cancelLive(entry)) failed("request")
+                else handler.postDelayed({ failed("timeout") },8000L)
             }
+        }
+
+        // Shared by automatic filtering and the isolated self-test. Never cancel a replacement.
+        internal fun cancelLive(entry: JSONObject): Boolean {
+            val listener = service ?: return false
+            val id = entry.getString("id")
+            return runCatching {
+                val live = listener.getActiveNotifications(arrayOf(id))?.singleOrNull() ?: return false
+                if (live.key != id || live.postTime != entry.optLong("postedAt") || !live.isClearable ||
+                    live.packageName != entry.optString("packageName")) return false
+                if (live.packageName == listener.packageName && !ShieldTest.matches(listener,live)) return false
+                listener.cancelNotification(id)
+                true
+            }.getOrDefault(false)
         }
 
         // A pulse carries no content. Coalesce bursts and let each live surface

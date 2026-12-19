@@ -51,3 +51,10 @@
 .ki-focus h3{margin-top:9px;color:#abebde}
 .ki-do{font-size:12px;line-height:1.7;color:#a5eadb;font-style:normal;font-weight:550;margin-left:auto;white-space:nowrap}
 .ki-turn .ki-find{overflow-wrap:anywhere;justify-content:space-between}
+.ki-shield-check header {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ki-shield-check header button {padding:0 14px;min-height:42px;border-radius:22px;color:#b5f6e8;background:#84dfd51a;font-weight:600}
+.ki-shield-check button:disabled {opacity:.65}
+.ki-shield-check .ki-test-result {margin-top:12px;border-radius:12px;padding:12px;background:#0002;font-size:13px;line-height:1.5}
+.ki-test-result span {display:block;color:#ced6e4}
+.ki-test-result.passed strong {color:#a5eadb}
+.ki-test-result.issue strong {color:#ffce96}

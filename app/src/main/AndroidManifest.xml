@@ -16,6 +16,8 @@
         tools:ignore="ProtectedPermissions" />
     <!-- 1.4.0: visualizer audio capture (math only, nothing recorded) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Only requested when the user runs Test Shield. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- 1.4.0: coarse location for local weather -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

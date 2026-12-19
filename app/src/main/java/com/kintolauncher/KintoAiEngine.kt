@@ -86,7 +86,7 @@ object KintoAiEngine {
         scope.launch {
             try {
                 val response = inference.withLock { withTimeout(45_000L) { client().generateContent(prompt) } }
-                val text = response.candidates.firstOrNull()?.text?.takeIf { it.isNotBlank() }
+                val text = response.candidates.firstNotNullOfOrNull { it.text?.takeIf(String::isNotBlank) }
                     ?: throw IllegalStateException("NANO_EMPTY")
                 onResult(Result.success(text))
             } catch (e: Throwable) {

@@ -6,6 +6,7 @@ export type ShieldMode = 'free' | 'pro';
 export type ShieldReason = 'FREE_KEYWORD' | 'PRO_SEMANTIC';
 export type ShieldEntry = {
   dismissed?: boolean;
+  failure?: 'request'|'timeout';
   senderKey?: string;
   detail?: string;
   key: string; packageName: string; appLabel: string; postedAt: number; reason: ShieldReason;
@@ -40,7 +41,8 @@ export function readShield(data: Partial<ShieldPreferences>): ShieldPreferences 
         !/^[0-9a-f]{8}$/.test(e.key) || typeof e.appLabel !== 'string' || !Number.isFinite(e.postedAt) ||
         !['FREE_KEYWORD','PRO_SEMANTIC'].includes(e.reason)) continue;
     if (shieldSenders.some(s=>s.packageName===e.packageName && s.senderKey===e.senderKey)) continue;
-    entries.push({...(e.dismissed===true?{dismissed:true}:{}),...(validSender(e.senderKey) ? {senderKey:e.senderKey} : {}),
+    entries.push({...(e.dismissed===true ? {dismissed:true} :
+      (e.failure==='request' || e.failure==='timeout') ? {failure:e.failure} : {}),...(validSender(e.senderKey) ? {senderKey:e.senderKey} : {}),
       ...(e.detail && reasons.includes(e.detail) ? {detail:e.detail} : {}),key:e.key, packageName:e.packageName, appLabel:e.appLabel.slice(0,80), postedAt:e.postedAt, reason:e.reason});
     if (entries.length === LOG_LIMIT) break;
   }
@@ -77,8 +79,16 @@ export function mergeShieldLog(previous:ShieldEntry[], blocked:ShieldEntry[]) {
   for (const entry of blocked) seen.set(entry.key,entry);
   const next = Array.from(seen.values()).sort((a,b)=>b.postedAt-a.postedAt).slice(0,LOG_LIMIT);
   return next.every((e,i)=>e.key===previous[i]?.key && e.reason===previous[i]?.reason &&
-    e.dismissed===previous[i]?.dismissed && e.postedAt===previous[i]?.postedAt && e.detail===previous[i]?.detail && e.senderKey===previous[i]?.senderKey) &&
+    e.failure===previous[i]?.failure && e.dismissed===previous[i]?.dismissed && e.postedAt===previous[i]?.postedAt && e.detail===previous[i]?.detail && e.senderKey===previous[i]?.senderKey) &&
     next.length===previous.length ? previous : next;
+}
+
+// A native removal can happen before either WebView observes the notification.
+// Count a Brief block only when its own audit contains that notification.
+export function shieldCounts(log:ShieldEntry[],brief:ShieldEntry[]) {
+  const filtered=new Set(brief.map(e=>e.key));
+  return {detected:log.length,filtered:log.filter(e=>filtered.has(e.key)).length,
+    dismissed:log.filter(e=>e.dismissed).length,failed:log.filter(e=>e.failure && !e.dismissed).length};
 }
 
 const content = (n:NativeNotification) => (n.title+' '+n.text).normalize('NFKC').replace(/\s+/g,' ').trim();

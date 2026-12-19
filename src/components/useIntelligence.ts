@@ -3,7 +3,7 @@ import type {InstalledApp} from '../types/launcher';
 import {getKintoNative, isNativeShell, nativeGetAiStatus, nativeGetGrantStatus,
   nativeGetRecentNotifications, type NativeAiStatus, type NativeNotification} from '../utils/nativeBridge';
 import {nativeAiGenerate} from '../utils/nativeBridge';
-import {nanoFailure,readReview,reviewPrompt} from '../utils/nanoReview';
+import {nanoFailure,readReview,reviewFailure,reviewLabel,reviewPrompt} from '../utils/nanoReview';
 import {noticeKey, predict, rankBrief, readMemory, recordLaunch, type Routine} from '../utils/intelligence';
 import {activeBrief, allowShieldApp, filterBrief, mergeShieldLog, allowShieldSender, readShield, priorityOf, type ShieldEntry,
   type SmartSliceAction} from '../utils/solicitationShield';
@@ -96,13 +96,19 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
   // overlay polling or inference. Android pulses on new, changed and removed alerts.
   const sample = useCallback(() => {
     const items = nativeGetRecentNotifications();
+    // Only prune on a real sample. The temporary empty list while Home is
+    // paused must not trigger another round of malformed replies on unlock.
+    if (failures.current.size) {
+      const live = new Set(items.map(noticeKey));
+      for (const key of failures.current.keys()) if (!live.has(key)) failures.current.delete(key);
+    }
     setSnapshot(old=>JSON.stringify(old)===JSON.stringify(items) ? old : items);
     setSampledAt(Date.now());
   }, []);
   useEffect(() => {
     if (!isNativeShell() || !memory.brief || (!overlay && !visible)) {
       setSnapshot([]);
-      failures.current.clear();
+      if (!memory.brief) failures.current.clear();
       setFailed(false);
       return;
     }
@@ -142,18 +148,27 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
 
   },[blocked,snapshot,memory.shieldMode,persist]);
 
+  const [retryGeneration,retryReviews]=useState(0);
+  function retryFailed() {
+    failures.current.clear();
+    streak.current=0;
+    setRetryAt(0);
+    setNanoIssue('');
+    retryReviews(v=>v+1);
+  }
+
   async function testNano() {
     if (testing) return;
     setTesting(true);
     setTestResult('');
     try {
-      const result=await nativeAiGenerate('Return the English word READY in uppercase on a single line. Do not add any other words.');
-      setTestResult(/^ready[.!]?$/i.test(result.trim().replace(/[*"`]/g,'')) ?
-        'Passed · Nano generated the expected answer' : 'Nano responded, but missed the test instruction');
-      failures.current.clear();
-      streak.current=0;
-      setRetryAt(0);
-      setNanoIssue('');
+      const result=await nativeAiGenerate(reviewPrompt({title:'Kinto on-device diagnostic',text:''}));
+      if (reviewLabel(result).classification!=='GENERAL') {
+        setTestResult('Nano responded with an unexpected category. Local rules remain active.');
+        return;
+      }
+      setTestResult('Passed · Nano classified the diagnostic as General');
+      retryFailed();
     } catch (error) {
       setTestResult(nanoFailure(error));
     } finally {setTesting(false)}
@@ -162,10 +177,9 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
   // One on-device pass supplies both the semantic Free preview and Pro decision.
   // Never send obvious blasts or authentication codes to the language model.
   useEffect(()=>{
-    const live = new Set(snapshot.map(noticeKey));
-    for (const key of failures.current.keys()) if (!live.has(key)) failures.current.delete(key);
+    if (!active || overlay) return;
     setFailed(review.some(n=>failures.current.has(noticeKey(n))));
-    if (!active || overlay || testing || model!=='available' || pending.current || !memory.brief ||
+    if (testing || model!=='available' || pending.current || !memory.brief ||
         Date.now()<retryAt) return;
     const item = review.filter(n=>(failures.current.get(noticeKey(n)) ?? 0)<Date.now())
       .sort((a,b)=>priorityOf(b,sampledAt).score-priorityOf(a,sampledAt).score)[0];
@@ -175,19 +189,20 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
     void nativeAiGenerate(reviewPrompt(item)).then(raw=>{
       const parsed=readReview(raw,item);
       streak.current=0;
-      setNanoIssue('');
       if (!load().brief) return;
       getKintoNative()?.updateBrief?.(item.id,item.revision!,JSON.stringify(parsed));
       failures.current.delete(noticeKey(item));
+      if (failures.current.size===0) setNanoIssue('');
       setSnapshot(list=>list.map(n=>noticeKey(n)===noticeKey(item) ? {...n,analysis:parsed} : n));
     }).catch(error=>{
       setNanoIssue(nanoFailure(error));
-      // Back off globally instead of hammering a device that rejects every prompt.
-      if (++streak.current>=2) setRetryAt(Date.now()+Math.min(900000,60000*2**Math.min(4,streak.current-2)));
-      failures.current.set(noticeKey(item),Date.now()+120000);
+      const policy=reviewFailure(error,streak.current,Date.now());
+      streak.current=policy.streak;
+      setRetryAt(policy.retryAt);
+      failures.current.set(noticeKey(item),policy.itemRetry);
       setFailed(true);
     }).finally(()=>{pending.current=false;setBusy(false)});
-  }, [snapshot,review,active,model,memory.brief,busy,sampledAt,overlay,testing,retryAt]);
+  }, [snapshot,review,active,model,memory.brief,busy,sampledAt,overlay,testing,retryAt,retryGeneration]);
 
   // The same deterministic ranking drives every surface, even during inference.
   const suggestions = useMemo(() => predict(memory,apps,playing,now), [memory,apps,playing,now]);
@@ -281,7 +296,7 @@ export function useIntelligence(apps: InstalledApp[], playing: boolean, overlay:
     } catch { return memory.shieldedEntries; }
   },[memory,snapshot,sampledAt]);
   return {diagnostics,outcome,useAlert,focus,focusedNotice,clearFocus:()=>setFocus(null),allowSender,shieldedEntries,allowApp,smartSliceAction,executeSmartSlice,snapshot,
-    nanoIssue,testNano,testResult,testing,paused:retryAt>Date.now(),
+    nanoIssue:diagnostics.failures ? nanoIssue : '',retryFailed,testNano,testResult,testing,paused:retryAt>Date.now(),
     memory,change,learn,hideApp,suggestions,priority,filtered,hideNotice,model,check,access,busy,failed,
     checkingAlerts:review.length>0 && (busy || model==='checking'),
     count:notices.length, summarized:notices.filter(n=>n.analysis).length};

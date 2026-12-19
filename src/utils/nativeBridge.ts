@@ -37,6 +37,8 @@ interface KintoNativeBridge {
   openAlertLink?(id:string,revision:number,index:number):boolean;
   sendAlertReply?(id:string,revision:number,text:string):boolean;
   shadeHistory?():string;
+  startShieldTest?():boolean;
+  shieldTestStatus?():string;
   appShortcuts?(pkg:string):string;
   launchShortcut?(pkg:string,id:string):boolean;
   drawerSearchAction?(kind:string):boolean;
