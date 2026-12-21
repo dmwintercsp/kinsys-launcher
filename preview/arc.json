@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 47,
-  "versionName": "1.22.0",
-  "size": 18772950,
-  "sha256": "55ee4ec9aca64ab4eb3ed0d8597a10b207cc422900773b78cfec0da670c403a3",
+  "versionCode": 48,
+  "versionName": "1.23.0",
+  "size": 18785238,
+  "sha256": "0036f02150280ab272d203bae2a4c0cf56ecc15768a4965188a5c2ae8fc8e86b",
   "parts": 27,
-  "notes": "Home and notifications · Swipe down on empty Home space for notifications on the left or Quick Settings on the right. Hide the status bar in Home screen settings. Kinto Intelligence adds compact and detailed banners, quick replies where supported, and per-app exceptions. Optional Android pop-up suppression requires Shizuku. Turn it off before uninstalling Kinto or disconnecting Shizuku."
+  "notes": "Adaptive Intelligence Rules · Pro Shield can count matching or identical alerts per app over a rolling window. AURA tries Gemini Nano first when available and asks about missing actions. Review drafts and test a first match or a repeat before saving. Tracking starts when you save. Protected alerts stay visible."
 }
