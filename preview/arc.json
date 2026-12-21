@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 52,
-  "versionName": "1.23.4",
+  "versionCode": 53,
+  "versionName": "1.23.5",
   "size": 18801622,
-  "sha256": "49553cc9e654f6eda2db1136bb6b3bb95cab95acd50bd7a205a51aa47424e9d7",
+  "sha256": "89ef128a1ea521a06d1077cacf39e4830b9542b3944947471bb75899742ec594",
   "parts": 27,
-  "notes": "Life360 banner fix · Quiet Life360 location updates now takes priority over Shield allow rules. Kinto recognizes “Updating location…” across Android categories and text formatting. See how many updates were filtered this session in Notification pop-ups. Other Life360 alerts still follow your rules."
+  "notes": "Slim compact banners · A smaller icon, one line of text and a subtle arrow. Swipe away to hide, tap to open, or pull down for details and quick reply. Detailed banners keep their full layout."
 }
