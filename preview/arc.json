@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 49,
-  "versionName": "1.23.1",
-  "size": 18789334,
-  "sha256": "5f7b505a3f55d6f37c1f2043f00443c2152bc20419d6d7915921c7ca4afec6a6",
+  "versionCode": 50,
+  "versionName": "1.23.2",
+  "size": 18793430,
+  "sha256": "85eb52bed68915f9e829d0bd65b97d8386629992564189c77b78308952bcbcb4",
   "parts": 27,
-  "notes": "AURA rule suggestions · In Pro Shield rules, type an app name or choose an app to browse ideas. Try “make Life360 rule” for arrival, departure and battery options. Gemini Nano can suggest additional phrases on device. Review, edit and test before saving. Suggestions never save or dismiss alerts automatically."
+  "notes": "Conversational Shield rules · Ask AURA what rules you could create, describe a goal, or tap Suggest rules with nothing typed. Gemini Nano can propose different actions, times and conditions, explain each option and refine it by number. Local fallback is labeled. Review and save only the rule you want."
 }
