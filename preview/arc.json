@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 53,
-  "versionName": "1.23.5",
-  "size": 18801622,
-  "sha256": "89ef128a1ea521a06d1077cacf39e4830b9542b3944947471bb75899742ec594",
+  "versionCode": 54,
+  "versionName": "1.23.6",
+  "size": 18805718,
+  "sha256": "738ecd249a66e26b0f82ccdfae70b8165a6ff82f564a357b5d5ebd56a69cc1a3",
   "parts": 27,
-  "notes": "Slim compact banners · A smaller icon, one line of text and a subtle arrow. Swipe away to hide, tap to open, or pull down for details and quick reply. Detailed banners keep their full layout."
+  "notes": "Shield banner fixes · App-specific quiet rules recognize connection statuses even with an app name prefix. Kinto skips standalone overflow counts and its own Android overlay notice. See matching phrases and the last banner check in Shield rules. Test active alerts now includes ongoing statuses."
 }
