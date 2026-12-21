@@ -1,0 +1,9 @@
+{
+  "package": "com.kintolauncher.kinsys.preview",
+  "versionCode": 45,
+  "versionName": "1.20.4",
+  "size": 18690873,
+  "sha256": "67e34ee691d2db72004e1eac10433bd98cf4d9c5e1ff31429fc7173dfc2516b3",
+  "parts": 26,
+  "notes": "Arc Recents opens Android Overview on quick release. With Usage Access, hold and slide outward to choose from up to five recent apps. Slide back to cancel. A stationary hold keeps your secondary action."
+}

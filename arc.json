@@ -1,0 +1,9 @@
+{
+  "package": "com.kintolauncher.kinsys.arc",
+  "versionCode": 23,
+  "versionName": "1.11.0",
+  "size": 18706907,
+  "sha256": "b0b49e7bbc853ff151e845522f5f71eb456ab3a9bce7ff2c6962e128a9c8abf0",
+  "parts": 7,
+  "notes": "AURA uses the selected alert link or shows the alert in the Brief when unavailable. Drag to copy a verification code or pickup PIN. Ask who called or check deliveries. Older door alerts lose priority. Test Gemini Nano under Kinto Intelligence and see on-device errors. Local rules stay active."
+}
