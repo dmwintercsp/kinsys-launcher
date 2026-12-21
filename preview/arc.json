@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 45,
-  "versionName": "1.20.4",
-  "size": 18690873,
-  "sha256": "67e34ee691d2db72004e1eac10433bd98cf4d9c5e1ff31429fc7173dfc2516b3",
-  "parts": 26,
-  "notes": "Arc Recents opens Android Overview on quick release. With Usage Access, hold and slide outward to choose from up to five recent apps. Slide back to cancel. A stationary hold keeps your secondary action."
+  "versionCode": 46,
+  "versionName": "1.21.0",
+  "size": 18760662,
+  "sha256": "807c94d2fd080cb1046b824a98a63ecbd7f76db9e30fd32b7cad4101c8260c5b",
+  "parts": 27,
+  "notes": "Intellectual Property Protection · Non-debuggable Preview with native and JavaScript obfuscation. Open Software update to check the installed signing certificate and search copyright and third-party notices offline."
 }
