@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 55,
-  "versionName": "1.24.0",
-  "size": 18809814,
-  "sha256": "5be484233ec8de305464f415caa808c041d1e9ae2c91453259dbf8fc42bbcafd",
+  "versionCode": 56,
+  "versionName": "1.25.0",
+  "size": 18813910,
+  "sha256": "3e115efbfef2d1efd853997719ab4085ba0f6eab2d6ae06eb86aae1208a4fda4",
   "parts": 27,
-  "notes": "Intelligent app categories · Pro uses Gemini Nano on this device to sort installed apps when available. Swipe right on an app and choose Category, or open Settings → App drawer → Manage categories. Manual choices work on both tiers and survive rescans. Choose Automatic to undo an override."
+  "notes": "Custom categories · Tap the filter icon beside the drawer tabs or go to Settings → App drawer → Organize categories. Create up to 16 categories, add optional hints for Gemini Nano on Pro, and drag to reorder filters after All. Swipe right on an app and choose Category to set it manually. Manual choices survive rescans and renames."
 }
