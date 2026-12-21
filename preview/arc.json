@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 54,
-  "versionName": "1.23.6",
-  "size": 18805718,
-  "sha256": "738ecd249a66e26b0f82ccdfae70b8165a6ff82f564a357b5d5ebd56a69cc1a3",
+  "versionCode": 55,
+  "versionName": "1.24.0",
+  "size": 18809814,
+  "sha256": "5be484233ec8de305464f415caa808c041d1e9ae2c91453259dbf8fc42bbcafd",
   "parts": 27,
-  "notes": "Shield banner fixes · App-specific quiet rules recognize connection statuses even with an app name prefix. Kinto skips standalone overflow counts and its own Android overlay notice. See matching phrases and the last banner check in Shield rules. Test active alerts now includes ongoing statuses."
+  "notes": "Intelligent app categories · Pro uses Gemini Nano on this device to sort installed apps when available. Swipe right on an app and choose Category, or open Settings → App drawer → Manage categories. Manual choices work on both tiers and survive rescans. Choose Automatic to undo an override."
 }
