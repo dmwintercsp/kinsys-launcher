@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 51,
-  "versionName": "1.23.3",
+  "versionCode": 52,
+  "versionName": "1.23.4",
   "size": 18801622,
-  "sha256": "e59c77bb491c0908c88ccf4615325482ff70474d3f8fe2f39e46dd4184b07206",
+  "sha256": "49553cc9e654f6eda2db1136bb6b3bb95cab95acd50bd7a205a51aa47424e9d7",
   "parts": 27,
-  "notes": "Quieter banners · With Usage access, Kinto skips pop-ups from the app in use. Routine Life360 “Updating Location…” banners are quiet by default. App-specific quiet rules can now catch status updates from the first match. Allow screenshots under Kinto Intelligence → Notification pop-ups. Quick replies stay protected."
+  "notes": "Life360 banner fix · Quiet Life360 location updates now takes priority over Shield allow rules. Kinto recognizes “Updating location…” across Android categories and text formatting. See how many updates were filtered this session in Notification pop-ups. Other Life360 alerts still follow your rules."
 }
