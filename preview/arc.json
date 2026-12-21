@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 50,
-  "versionName": "1.23.2",
-  "size": 18793430,
-  "sha256": "85eb52bed68915f9e829d0bd65b97d8386629992564189c77b78308952bcbcb4",
+  "versionCode": 51,
+  "versionName": "1.23.3",
+  "size": 18801622,
+  "sha256": "e59c77bb491c0908c88ccf4615325482ff70474d3f8fe2f39e46dd4184b07206",
   "parts": 27,
-  "notes": "Conversational Shield rules · Ask AURA what rules you could create, describe a goal, or tap Suggest rules with nothing typed. Gemini Nano can propose different actions, times and conditions, explain each option and refine it by number. Local fallback is labeled. Review and save only the rule you want."
+  "notes": "Quieter banners · With Usage access, Kinto skips pop-ups from the app in use. Routine Life360 “Updating Location…” banners are quiet by default. App-specific quiet rules can now catch status updates from the first match. Allow screenshots under Kinto Intelligence → Notification pop-ups. Quick replies stay protected."
 }
