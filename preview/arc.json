@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 56,
-  "versionName": "1.25.0",
-  "size": 18813910,
-  "sha256": "3e115efbfef2d1efd853997719ab4085ba0f6eab2d6ae06eb86aae1208a4fda4",
+  "versionCode": 57,
+  "versionName": "1.26.0",
+  "size": 18818006,
+  "sha256": "a6fd1f62f23beeab812ecd867ec96c09eef5bebcf3711c8680132505c9956996",
   "parts": 27,
-  "notes": "Custom categories · Tap the filter icon beside the drawer tabs or go to Settings → App drawer → Organize categories. Create up to 16 categories, add optional hints for Gemini Nano on Pro, and drag to reorder filters after All. Swipe right on an app and choose Category to set it manually. Manual choices survive rescans and renames."
+  "notes": "Home clock and date · Choose Classic, Editorial, Split or Pulse in Settings → Home screen. Tap the time to open Clock, or tap the date to open Calendar. Choose 12- or 24-hour time and show or hide either shortcut."
 }
