@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 48,
-  "versionName": "1.23.0",
-  "size": 18785238,
-  "sha256": "0036f02150280ab272d203bae2a4c0cf56ecc15768a4965188a5c2ae8fc8e86b",
+  "versionCode": 49,
+  "versionName": "1.23.1",
+  "size": 18789334,
+  "sha256": "5f7b505a3f55d6f37c1f2043f00443c2152bc20419d6d7915921c7ca4afec6a6",
   "parts": 27,
-  "notes": "Adaptive Intelligence Rules · Pro Shield can count matching or identical alerts per app over a rolling window. AURA tries Gemini Nano first when available and asks about missing actions. Review drafts and test a first match or a repeat before saving. Tracking starts when you save. Protected alerts stay visible."
+  "notes": "AURA rule suggestions · In Pro Shield rules, type an app name or choose an app to browse ideas. Try “make Life360 rule” for arrival, departure and battery options. Gemini Nano can suggest additional phrases on device. Review, edit and test before saving. Suggestions never save or dismiss alerts automatically."
 }
