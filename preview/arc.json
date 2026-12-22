@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 58,
-  "versionName": "1.26.1",
-  "size": 18818006,
-  "sha256": "77caa52c46e302f4efb52451957caa8cd21a9a614090cbc92d72ede2965e7945",
+  "versionCode": 59,
+  "versionName": "1.27.0",
+  "size": 18818020,
+  "sha256": "b731149232201e066cdcbe4aead43e8185b382e68c00e5f2b2d38f6bb4c32c9d",
   "parts": 27,
-  "notes": "AURA tap fix · A single tap opens the brief. Tap a notification separately to open it. Hold and drag gestures are unchanged."
+  "notes": "AURA startup · The live orb traces KINTO, becomes the O and lands on Home. Tap anywhere to skip. Replay or turn it off in Settings → AURA → Startup. Regular returns to Home skip the intro."
 }
