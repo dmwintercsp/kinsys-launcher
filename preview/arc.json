@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 62,
-  "versionName": "1.27.3",
+  "versionCode": 63,
+  "versionName": "1.27.4",
   "size": 8816832,
-  "sha256": "6d0ef32b4eb5ae6154566c589455a813ff56d89e2c6f992454f652a5e40a4e2c",
+  "sha256": "4f1ea5c4f803c117ebdb41c3f7db65f04c153c0be644ca76635a00a39065133f",
   "parts": 13,
-  "notes": "Arc · Home now draws its own handle and recognizes inward swipes directly. Wider Home swipe target, no hold timer. Restores the handle after interrupted gestures and app switches."
+  "notes": "Arc · Home now uses the same floating handle and radial menu as other apps. Swipe inward directly. Practice and the local fallback remain available without overlay access."
 }
