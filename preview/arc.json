@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 61,
-  "versionName": "1.27.2",
+  "versionCode": 62,
+  "versionName": "1.27.3",
   "size": 8816832,
-  "sha256": "6b34ec652da859d4ecffea28d4b828382d71ddab0e580d86c18fd3f636e41c1c",
+  "sha256": "6d0ef32b4eb5ae6154566c589455a813ff56d89e2c6f992454f652a5e40a4e2c",
   "parts": 13,
-  "notes": "Ignition · Four-second startup with AURA and a live Home reveal. Tap to skip or replay in Settings → AURA → Startup. Arc now receives Home swipes directly at the visible tab. No hold required."
+  "notes": "Arc · Home now draws its own handle and recognizes inward swipes directly. Wider Home swipe target, no hold timer. Restores the handle after interrupted gestures and app switches."
 }
