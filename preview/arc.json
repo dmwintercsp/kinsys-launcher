@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 63,
-  "versionName": "1.27.4",
+  "versionCode": 64,
+  "versionName": "1.27.5",
   "size": 8816832,
-  "sha256": "4f1ea5c4f803c117ebdb41c3f7db65f04c153c0be644ca76635a00a39065133f",
+  "sha256": "7c807ccd907d2d5cde36decc02d168b59e8c4445b5a17526905be19972b70077",
   "parts": 13,
-  "notes": "Arc · Home now uses the same floating handle and radial menu as other apps. Swipe inward directly. Practice and the local fallback remain available without overlay access."
+  "notes": "Arc now starts 32 dp inward on Home. Swipe from the visible handle without holding first. Automatic keeps Arc at the edge in other apps and moves it inward above a detected keyboard with Move up. Adjust Distance from edge in Arc → Edge & Feel."
 }
