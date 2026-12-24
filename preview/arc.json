@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 64,
-  "versionName": "1.27.5",
-  "size": 8816832,
-  "sha256": "7c807ccd907d2d5cde36decc02d168b59e8c4445b5a17526905be19972b70077",
+  "versionCode": 66,
+  "versionName": "1.27.7",
+  "size": 8820928,
+  "sha256": "a225671f65a3caffd3e7c160ba6fef5d5ab4b9e395391465010ac39392d0b36b",
   "parts": 13,
-  "notes": "Arc now starts 32 dp inward on Home. Swipe from the visible handle without holding first. Automatic keeps Arc at the edge in other apps and moves it inward above a detected keyboard with Move up. Adjust Distance from edge in Arc → Edge & Feel."
+  "notes": "Arc keeps the handle drawn when its menu opens and refreshes the artwork when you return, even when settings have not changed. A deliberate 0% opacity stays hidden. Arc now defaults to the edge. Under Arc → Slices, edit an App Sub-Ring to reorder apps, move them across pages and position Next."
 }
