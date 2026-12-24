@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 66,
-  "versionName": "1.27.7",
+  "versionCode": 67,
+  "versionName": "1.27.8",
   "size": 8820928,
-  "sha256": "a225671f65a3caffd3e7c160ba6fef5d5ab4b9e395391465010ac39392d0b36b",
+  "sha256": "a7e226ed9dcbee579414379476c65fcf9b83aeace2a975a6da5b15ce7926fa20",
   "parts": 13,
-  "notes": "Arc keeps the handle drawn when its menu opens and refreshes the artwork when you return, even when settings have not changed. A deliberate 0% opacity stays hidden. Arc now defaults to the edge. Under Arc → Slices, edit an App Sub-Ring to reorder apps, move them across pages and position Next."
+  "notes": "Design with AURA can now combine nests and direct shortcuts like My Files. Refine a draft with “top 5 apps in each nest” or “top ten” to set the total per nest. Next appears only when needed. Change the limit again in your draft or choose Show all apps under Arc → Slices."
 }
