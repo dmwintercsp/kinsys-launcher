@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 69,
-  "versionName": "1.27.10",
-  "size": 8825024,
-  "sha256": "7dc1fddac95e1ec6dddeae84835347af50af9819dbea06ebc7ef1b0f78ecf5b5",
+  "versionCode": 70,
+  "versionName": "1.27.11",
+  "size": 8829120,
+  "sha256": "1ad6c9b39201792d9f517082dd38a954e38556b87b8e61879f39767095077b1b",
   "parts": 13,
-  "notes": "One Kinto banners switch covers all apps. Use Manage apps for shade-only exceptions. Preview offers an optional one-time computer setup without Shizuku. It requires broad Android secure settings access, which installation alone does not grant. System pop-up suppression may hide call pop-ups. Turn banners off before removing access or uninstalling."
+  "notes": "Gemini Nano summarizes longer notifications on device when available. Expand to read the original. Tap the reply arrow on supported messages to respond without opening the app. Banner width stays fixed while expanding or replying."
 }
