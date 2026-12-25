@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 67,
-  "versionName": "1.27.8",
-  "size": 8820928,
-  "sha256": "a7e226ed9dcbee579414379476c65fcf9b83aeace2a975a6da5b15ce7926fa20",
+  "versionCode": 68,
+  "versionName": "1.27.9",
+  "size": 8825024,
+  "sha256": "a3a6e7911d5e0bb16695b3b54ab285eb9e0b9771fc97a1d870d69d53e5145b2b",
   "parts": 13,
-  "notes": "Design with AURA can now combine nests and direct shortcuts like My Files. Refine a draft with “top 5 apps in each nest” or “top ten” to set the total per nest. Next appears only when needed. Change the limit again in your draft or choose Show all apps under Arc → Slices."
+  "notes": "Kinto banners now use authorized Shizuku access to silence Android heads-up and supported Samsung brief pop-ups automatically. This device-wide change may also hide call pop-ups. Check status or opt out under Kinto Intelligence → Notification pop-ups. Turn off Kinto banners before disconnecting Shizuku to restore your previous settings."
 }
