@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 70,
-  "versionName": "1.27.11",
-  "size": 8829120,
-  "sha256": "1ad6c9b39201792d9f517082dd38a954e38556b87b8e61879f39767095077b1b",
+  "versionCode": 71,
+  "versionName": "1.27.12",
+  "size": 9021632,
+  "sha256": "beb1b77d3ddbc6b07c2c1ce01116caaecfa59612531cf164b19d5a30bbb12fc8",
   "parts": 13,
-  "notes": "Gemini Nano summarizes longer notifications on device when available. Expand to read the original. Tap the reply arrow on supported messages to respond without opening the app. Banner width stays fixed while expanding or replying."
+  "notes": "Stardust Ignition builds the Aura orb from particles over a five-second startup sequence. The orb lands at your Home position as your pinned apps fan out."
 }
