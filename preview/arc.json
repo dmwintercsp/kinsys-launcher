@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 71,
-  "versionName": "1.27.12",
-  "size": 9021632,
-  "sha256": "beb1b77d3ddbc6b07c2c1ce01116caaecfa59612531cf164b19d5a30bbb12fc8",
+  "versionCode": 72,
+  "versionName": "1.27.13",
+  "size": 9033920,
+  "sha256": "87d1c6dbb9ded750cb545a75c97bd9fe335a33a148cf81f4dbae78b40767618e",
   "parts": 13,
-  "notes": "Stardust Ignition builds the Aura orb from particles over a five-second startup sequence. The orb lands at your Home position as your pinned apps fan out."
+  "notes": "AURA Weave animates software updates and follows your palette. Review notifications in Brief before opening an app. Pro can draft Shield rules from details. Swipe Kinto banners up, left or right to dismiss. Expand for device battery gauges, snooze and Android category settings. Native suppression still requires authorized access."
 }
