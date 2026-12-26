@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 73,
-  "versionName": "1.27.14",
+  "versionCode": 74,
+  "versionName": "1.27.15",
   "size": 9042112,
-  "sha256": "5d2c6aa35f7543d2ef345d039eaaffaba88fbec28a7fccc3a6d78a4648e5b34f",
+  "sha256": "dfe57ab466f651223a8db2f5ac35d3ae5564ce82e41a2fe2777b6d05e8702884",
   "parts": 13,
-  "notes": "Kinto now uses a dedicated Shizuku service for notification pop-ups. In Kinto Intelligence, tap Recheck pop-up settings to verify Android and Samsung controls. If verification fails, the status identifies the operation that failed. Turn off Kinto banners before revoking access."
+  "notes": "Caustic Aurora replaces the circular media visualizer with a horizontal display that follows your AURA palette. Tap to play or pause, swipe left for next or right for previous. Choose Pure gesture, Inline icons or Single glyph in Settings > Home screen > Now playing controls."
 }
