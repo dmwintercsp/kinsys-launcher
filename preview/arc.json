@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 76,
-  "versionName": "1.28.0",
-  "size": 9050416,
-  "sha256": "5172a38d9f749c17057bfe3a5c7e76a4d2a8467b88c32f9ae3f2842b5ae9c03c",
+  "versionCode": 77,
+  "versionName": "1.28.1",
+  "size": 9054512,
+  "sha256": "a515bebe4a9932abd02a31ff1301c4ba9af956c343240d88a1f34cd127613f92",
   "parts": 13,
-  "notes": "Performance and stability overhaul. Home pauses hidden animations and audio capture, reduces idle work and adapts to Battery Saver and heat. Arc avoids duplicate weather and background polling. Added preview publisher checks and backup exclusions for sensitive data."
+  "notes": "Privacy & Security brings Shield history, learning and weather controls together. New installs can opt into automatic spam removal. Existing settings are preserved. Shield history expires after seven days. Weather checks permission on refresh and no longer stores coordinates. Device-specific notification settings stay out of backups."
 }
