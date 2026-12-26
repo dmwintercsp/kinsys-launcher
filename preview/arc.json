@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 75,
-  "versionName": "1.27.16",
-  "size": 9046208,
-  "sha256": "e00b565276b8ae47d158e179840ed4ee875e8a4861091423f99cffae78ba8126",
+  "versionCode": 76,
+  "versionName": "1.28.0",
+  "size": 9050416,
+  "sha256": "5172a38d9f749c17057bfe3a5c7e76a4d2a8467b88c32f9ae3f2842b5ae9c03c",
   "parts": 13,
-  "notes": "Now Playing shows Live, Quiet, Fallback or Paused. The Aura loading orb has softer edges. With Brief enabled, this update turns on automatic removal of new matching spam. Change Automatically remove spam in Shield settings. Review confirmed removals in AURA, allow future alerts or create a Pro allow rule. Dismissed alerts cannot be restored."
+  "notes": "Performance and stability overhaul. Home pauses hidden animations and audio capture, reduces idle work and adapts to Battery Saver and heat. Arc avoids duplicate weather and background polling. Added preview publisher checks and backup exclusions for sensitive data."
 }
