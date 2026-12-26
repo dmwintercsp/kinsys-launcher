@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 74,
-  "versionName": "1.27.15",
-  "size": 9042112,
-  "sha256": "dfe57ab466f651223a8db2f5ac35d3ae5564ce82e41a2fe2777b6d05e8702884",
+  "versionCode": 75,
+  "versionName": "1.27.16",
+  "size": 9046208,
+  "sha256": "e00b565276b8ae47d158e179840ed4ee875e8a4861091423f99cffae78ba8126",
   "parts": 13,
-  "notes": "Caustic Aurora replaces the circular media visualizer with a horizontal display that follows your AURA palette. Tap to play or pause, swipe left for next or right for previous. Choose Pure gesture, Inline icons or Single glyph in Settings > Home screen > Now playing controls."
+  "notes": "Now Playing shows Live, Quiet, Fallback or Paused. The Aura loading orb has softer edges. With Brief enabled, this update turns on automatic removal of new matching spam. Change Automatically remove spam in Shield settings. Review confirmed removals in AURA, allow future alerts or create a Pro allow rule. Dismissed alerts cannot be restored."
 }
