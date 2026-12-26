@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 72,
-  "versionName": "1.27.13",
-  "size": 9033920,
-  "sha256": "87d1c6dbb9ded750cb545a75c97bd9fe335a33a148cf81f4dbae78b40767618e",
+  "versionCode": 73,
+  "versionName": "1.27.14",
+  "size": 9042112,
+  "sha256": "5d2c6aa35f7543d2ef345d039eaaffaba88fbec28a7fccc3a6d78a4648e5b34f",
   "parts": 13,
-  "notes": "AURA Weave animates software updates and follows your palette. Review notifications in Brief before opening an app. Pro can draft Shield rules from details. Swipe Kinto banners up, left or right to dismiss. Expand for device battery gauges, snooze and Android category settings. Native suppression still requires authorized access."
+  "notes": "Kinto now uses a dedicated Shizuku service for notification pop-ups. In Kinto Intelligence, tap Recheck pop-up settings to verify Android and Samsung controls. If verification fails, the status identifies the operation that failed. Turn off Kinto banners before revoking access."
 }
