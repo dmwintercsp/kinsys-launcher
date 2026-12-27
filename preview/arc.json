@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 81,
-  "versionName": "1.29.1",
-  "size": 9062790,
-  "sha256": "31fa4e3bdfabd777af53b68758466424b24f13ca1dc9bde8bd42a692db190690",
+  "versionCode": 82,
+  "versionName": "1.29.2",
+  "size": 9066886,
+  "sha256": "e355ed064fe3cfd44b58b335df8e0ae5a306543568c0e2d2fae09c52f2b39b2e",
   "parts": 13,
-  "notes": "Suppress repeated identical banners, respect one-time alerts and recheck native pop-up suppression after settings changes and Do Not Disturb."
+  "notes": "See battery percentage and charging status beside your Home details. Swipe down on the left for notifications or on the right for Quick Settings. Start below the top edge. Read installed and previous release notes in Software update, even offline."
 }
