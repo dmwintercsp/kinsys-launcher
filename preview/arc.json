@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 79,
-  "versionName": "1.28.3",
-  "size": 9054598,
-  "sha256": "60df4eb4003c14248aab3d0f107d5f98cf3787f54f067f9514c934fecee89f89",
+  "versionCode": 80,
+  "versionName": "1.29.0",
+  "size": 9062790,
+  "sha256": "421eae012b56f648768fd1574ca2540fa403baff76065e7eba2c92ef7b2f11d9",
   "parts": 13,
-  "notes": "AURA Brief now shows a compact Shield scan summary. Review appears only when there are alerts eligible for removal, with the count on the button."
+  "notes": "AURA Intelligence Overhaul brings live follow-ups, grouped alerts, priority apps, a learning dashboard, proactive routines, clearer Shield explanations, editable natural-language rules and Nano status."
 }
