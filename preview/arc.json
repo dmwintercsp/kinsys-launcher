@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 78,
-  "versionName": "1.28.2",
+  "versionCode": 79,
+  "versionName": "1.28.3",
   "size": 9054598,
-  "sha256": "0ce96cbf5913a07578f7e48c9c3fe3c1f1102fede7001e80d1456d58a6c8f232",
+  "sha256": "60df4eb4003c14248aab3d0f107d5f98cf3787f54f067f9514c934fecee89f89",
   "parts": 13,
-  "notes": "Supply Chain Security Hardening updates Android, test and build dependencies. Open Solicitation Shield in AURA Brief to scan current notifications on device and review confirmed removals. Available message text stays in memory for this session."
+  "notes": "AURA Brief now shows a compact Shield scan summary. Review appears only when there are alerts eligible for removal, with the count on the button."
 }
