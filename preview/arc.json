@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 80,
-  "versionName": "1.29.0",
+  "versionCode": 81,
+  "versionName": "1.29.1",
   "size": 9062790,
-  "sha256": "421eae012b56f648768fd1574ca2540fa403baff76065e7eba2c92ef7b2f11d9",
+  "sha256": "31fa4e3bdfabd777af53b68758466424b24f13ca1dc9bde8bd42a692db190690",
   "parts": 13,
-  "notes": "AURA Intelligence Overhaul brings live follow-ups, grouped alerts, priority apps, a learning dashboard, proactive routines, clearer Shield explanations, editable natural-language rules and Nano status."
+  "notes": "Suppress repeated identical banners, respect one-time alerts and recheck native pop-up suppression after settings changes and Do Not Disturb."
 }
