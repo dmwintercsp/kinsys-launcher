@@ -8,9 +8,9 @@
   "notes": "Spatial Experience Overhaul. Hold empty Home space to move, resize and adjust live cards and AURA. Drag the orbit to rotate pinned apps. Cover and inner displays remember separate layouts, themes and Arc controls. Includes the P01 startup changes.",
   "patch": {
     "base": 86,
-    "revision": 1,
-    "size": 562327,
+    "revision": 2,
+    "size": 565103,
     "parts": 1,
-    "sha256": "6ee2e5e63e2828f8101e5921fbda02f5c94074b9c8b02b36bcff9a1bed752436"
+    "sha256": "41ac181087462b38758afb84de4357a300b0230b95318fb9af3e63e3c94bcc58"
   }
 }
