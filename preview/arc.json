@@ -1,16 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 85,
-  "versionName": "1.31.0",
-  "size": 9034031,
-  "sha256": "94edfe4c0bb6929d7dd13974697c6702a037cb7689c578204bb813c9b4b68bb6",
+  "versionCode": 86,
+  "versionName": "1.32.0",
+  "size": 9042223,
+  "sha256": "5a6f7db293fbaf63bea20b5daf23fbeeb9321650f6d2700e9eff5dc4ee7984b8",
   "parts": 13,
-  "notes": "Install signed Home patches and roll back from Software update without reinstalling KINTO. Restored cold launches can play the AURA intro after updates and process restarts.",
-  "patch": {
-    "base": 85,
-    "revision": 1,
-    "size": 556641,
-    "parts": 1,
-    "sha256": "fab0d68e853a3ace1a7fa1aa3efbda758c69fe795ffce30c6c82a27db86b5977"
-  }
+  "notes": "Spatial Experience Overhaul. Hold empty Home space to move, resize and adjust live cards and AURA. Drag the orbit to rotate pinned apps. Cover and inner displays remember separate layouts, themes and Arc controls. Includes the P01 startup changes."
 }
