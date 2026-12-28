@@ -1,16 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 86,
-  "versionName": "1.32.0",
-  "size": 9042223,
-  "sha256": "5a6f7db293fbaf63bea20b5daf23fbeeb9321650f6d2700e9eff5dc4ee7984b8",
+  "versionCode": 87,
+  "versionName": "1.32.1",
+  "size": 9050415,
+  "sha256": "3a433689618c495db1cb142ff40b2434ff0e5e316fa8185d15c821d44fc63b88",
   "parts": 13,
-  "notes": "Spatial Experience Overhaul. Hold empty Home space to move, resize and adjust live cards and AURA. Drag the orbit to rotate pinned apps. Cover and inner displays remember separate layouts, themes and Arc controls. Includes the P01 startup changes.",
-  "patch": {
-    "base": 86,
-    "revision": 4,
-    "size": 565877,
-    "parts": 1,
-    "sha256": "9dd7ff5e458292edee8e3674a42a8d59ce4ce6a53cf430cb6f9276fc9c813837"
-  }
+  "notes": "Gemini Nano now retries a failed availability check and shows Android AICore status, check time and available error codes under Kinto Intelligence. Permissions shows saved Arc System Actions access separately from its Android connection after updates. Includes all 1.32.0 Home patches through P04."
 }
