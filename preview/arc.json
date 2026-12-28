@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 83,
-  "versionName": "1.30.0",
-  "size": 9021743,
-  "sha256": "f195d4ad5b18857f816ccd05d5c57e72c05419d0b37ce0fc27318f41cb173aa9",
+  "versionCode": 84,
+  "versionName": "1.30.1",
+  "size": 9025839,
+  "sha256": "6e5202cc02dc6d973adfaa3c05d275ac4c2742c357ebebda84b6168aa8d7f1bd",
   "parts": 13,
-  "notes": "Choose from 10 app drawer layouts in Settings → App drawer. Glass Rail is the default. You can also hide app labels. Read the KINTO software license and search third-party notices offline in Software update."
+  "notes": "License text now wraps to fit your screen. Read KINTO terms by section and browse third-party notices with clearer spacing."
 }
