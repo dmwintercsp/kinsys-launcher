@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 82,
-  "versionName": "1.29.2",
-  "size": 9066886,
-  "sha256": "e355ed064fe3cfd44b58b335df8e0ae5a306543568c0e2d2fae09c52f2b39b2e",
+  "versionCode": 83,
+  "versionName": "1.30.0",
+  "size": 9021743,
+  "sha256": "f195d4ad5b18857f816ccd05d5c57e72c05419d0b37ce0fc27318f41cb173aa9",
   "parts": 13,
-  "notes": "See battery percentage and charging status beside your Home details. Swipe down on the left for notifications or on the right for Quick Settings. Start below the top edge. Read installed and previous release notes in Software update, even offline."
+  "notes": "Choose from 10 app drawer layouts in Settings → App drawer. Glass Rail is the default. You can also hide app labels. Read the KINTO software license and search third-party notices offline in Software update."
 }
