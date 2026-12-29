@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionCode": 88,
-  "versionName": "1.32.2",
-  "size": 9013352,
-  "sha256": "c589ac4edfc5f6417ffc4c5a66ecb26a6d23c65988a209b02d9a711f1fcceea6",
-  "parts": 13,
-  "notes": "Kinto Intelligence now distinguishes failed Gemini Nano checks from confirmed unavailability and shows which step failed. Local app sorting stays available. Startup playback now handles APK updates and process restarts without replaying on a warm return."
+  "versionName": "1.33.0",
+  "versionCode": 89,
+  "notes": "Eight AURA clock faces and four telemetry styles for Home. Customize Cover and Inner layouts separately. Clock and readings now support swipe-up for All Apps. Improved compact layouts and charging indicators. Arc now offers live replies from eligible notifications and Android app shortcuts. Reply opens the conversation’s composer for review before sending.",
+  "sha256": "94b6a40ac8b9d09d566249a652c643418696e8b35e195c3df7eb74fa859d2cc1",
+  "size": 9058607,
+  "parts": 13
 }
