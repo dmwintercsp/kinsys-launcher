@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.33.1",
-  "versionCode": 90,
-  "notes": "Arc now counts the pause toward your selected quick-action timing and responds to the first outward push. Action buttons appear together. AURA Awakening guides new users through spectrum, handedness, live clock previews, app drawer styles and optional permissions. Existing setups are preserved.",
-  "sha256": "360685fac4b5eff83c244e2e7a0a5f8eb51e86bed3c9de7d525c8959cf040077",
-  "size": 9062703,
+  "versionName": "1.33.2",
+  "versionCode": 91,
+  "notes": "Sudoku adds 4×4 and 6×6 practice puzzles with separate saves, plus a Board size control during Classic 9×9 play. Choose Teach me a move for a clue, see why it works, then try it yourself or reveal and place the answer.",
+  "sha256": "adb9de52dd388bf82d76f821f9ac37e54def3e7279cbec380cbed06e48c613a7",
+  "size": 9066799,
   "parts": 13
 }
