@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.33.0",
-  "versionCode": 89,
-  "notes": "Eight AURA clock faces and four telemetry styles for Home. Customize Cover and Inner layouts separately. Clock and readings now support swipe-up for All Apps. Improved compact layouts and charging indicators. Arc now offers live replies from eligible notifications and Android app shortcuts. Reply opens the conversation’s composer for review before sending.",
-  "sha256": "94b6a40ac8b9d09d566249a652c643418696e8b35e195c3df7eb74fa859d2cc1",
-  "size": 9058607,
+  "versionName": "1.33.1",
+  "versionCode": 90,
+  "notes": "Arc now counts the pause toward your selected quick-action timing and responds to the first outward push. Action buttons appear together. AURA Awakening guides new users through spectrum, handedness, live clock previews, app drawer styles and optional permissions. Existing setups are preserved.",
+  "sha256": "360685fac4b5eff83c244e2e7a0a5f8eb51e86bed3c9de7d525c8959cf040077",
+  "size": 9062703,
   "parts": 13
 }
