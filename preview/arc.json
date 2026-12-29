@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.33.3",
-  "versionCode": 92,
-  "notes": "Spatial Home Designer adds magnetic center guides, Undo and Redo, Wallpaper Peek and a movable toolbar. Tune cards, manage Orbit Carousel and compare Cover and Inner layouts with AURA colors.",
-  "sha256": "8a8f65faac7b5a6b826cee2a1980c3e4263651f97a34823f15cf23e9ae58b35e",
-  "size": 9066799,
+  "versionName": "1.33.4",
+  "versionCode": 93,
+  "notes": "People, Clipboard, Compass and Weather move from the app drawer to Arc Tools. Hold Tools and slide to a shortcut. The standard Arc layout adds Tools automatically. Custom layouts stay intact. Choose Sub-Ring → Arc Tools in the slice editor to add it.",
+  "sha256": "2867cad0417db5908132f8dec989a665a339f616d2f90f239a47b892228fb447",
+  "size": 9070895,
   "parts": 13
 }
