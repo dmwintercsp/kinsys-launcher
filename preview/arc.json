@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.33.5",
-  "versionCode": 94,
-  "notes": "AURA previews multi-step Arc layouts with app limits and exclusions. In Arc → Slices, choose Sub-Ring → Manual folder to mix apps and actions, or App / Shizuku → Second app to save a split-screen pair. Split screen requires Android 12L or later and compatible apps.",
-  "sha256": "b81bed512c76f4da6f75b6db139db39a2d9be554257ac41a2ce26096ca51b15d",
-  "size": 9074991,
+  "versionName": "1.33.6",
+  "versionCode": 95,
+  "notes": "Fixes duplicate and generic notification banners so live message details stay intact. Adds a New apps spotlight across all 10 app drawer layouts, integrates the 3-tab AURA Brief and Solicitation Shield, polishes Arc Tools with optical glass cards, hardens split-screen pairs and fast-flick Arc gestures, and cuts background battery draw.",
+  "sha256": "900d5a8660acaa2dd37dc0b3f3fdf387fa7fca5381363130d4e60c080d35c8b3",
+  "size": 9091375,
   "parts": 13
 }
