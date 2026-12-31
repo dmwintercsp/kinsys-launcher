@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.33.6",
-  "versionCode": 95,
-  "notes": "Fixes duplicate and generic notification banners so live message details stay intact. Adds a New apps spotlight across all 10 app drawer layouts, integrates the 3-tab AURA Brief and Solicitation Shield, polishes Arc Tools with optical glass cards, hardens split-screen pairs and fast-flick Arc gestures, and cuts background battery draw.",
-  "sha256": "900d5a8660acaa2dd37dc0b3f3fdf387fa7fca5381363130d4e60c080d35c8b3",
-  "size": 9091375,
+  "versionName": "1.34.0",
+  "versionCode": 96,
+  "notes": "Adds biometric App Hiding, Private Vault, and App Lock with notification privacy masking and optional Recents lock guard. Adds AURA StandBy with Android Screen Saver support, dual-pane Cover landscape view, Fold7 Flex tabletop split mode, ambient Night Mode red-shift, and OLED pixel-shift protection.",
+  "sha256": "41e7c08f983930aec0428cd054cd86b86253dcf4425dd3ce2e63a98da1fb34bf",
+  "size": 9144679,
   "parts": 13
 }
