@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.34.1",
-  "versionCode": 97,
-  "notes": "Makes all built-in spam shielding (promotions, fundraising, outreach, social digests, and Nano-confirmed spam) available to Free users too. Solicitation Shield now removes fundraising, promotional, and opt-out SMS spam from unsaved phone numbers and shortcodes off your lock screen and shade, logging confirmed removals exclusively in AURA Shield while keeping saved contacts and sensitive alerts protected.",
-  "sha256": "99d9d2584bcfe712198ab73fc0695c0c8fd8d3811af1b341ce7ea3b3cce74df1",
-  "size": 9144679,
+  "versionName": "1.35.0",
+  "versionCode": 98,
+  "notes": "Adds complete Settings Backup & Restore using Android’s native file picker with restore previews and one-tap undo, launcher-wide Icon Customization (Squircle, Circle, Rounded, Teardrop shapes, 85–120% scaling, and AURA Monochrome / Adaptive Tint), and Custom Home Gestures (assignable double-tap, split swipe-down, swipe-up, and two-finger swipe-up actions).",
+  "sha256": "734befce128f5bf005dc3444255bdde4c07d8339aa0bf187b8365341741a4d83",
+  "size": 9165159,
   "parts": 13
 }
