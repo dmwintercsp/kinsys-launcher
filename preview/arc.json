@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.37.0",
-  "versionCode": 102,
-  "notes": "Adds AURA StandBy Tent Mode for foldables propped in an inverted V on the outer Cover display (Galaxy Z Fold and Flip). Automatically detects half-folded Cover screen postures without adding an inner crease, enables 360° full-sensor auto-rotation so the display stays right-side-up on either side, and adds a 1-tap Tent toggle, 180° software Flip button, and Tent Mode trigger setting.",
-  "sha256": "79d29e2cc10d27abb1deb08390c282e966852ea87635f8bb4ad0fbf48b7363d9",
-  "size": 9185639,
+  "versionName": "1.37.1",
+  "versionCode": 103,
+  "notes": "Upgrades AURA StandBy Tent Mode with native Jetpack WindowManager Rear Display & Cover Presentation support so propping a Z Fold in a tent actually moves or projects StandBy onto the outer Cover screen while turning off or blacking out the inner display. Adds 1-tap Cover Tent switching in the StandBy HUD and Flex Deck, safe unplugged Tent auto-launch (after a 1.5s hinge settle while locked or on Home), and fixes Home AURA Orb overlap in Clamshell Flex preview.",
+  "sha256": "652fcc0cb9a7f56a33f19945bf8372ec1171fa5a4090b832876427dfc278dc70",
+  "size": 9214583,
   "parts": 13
 }
