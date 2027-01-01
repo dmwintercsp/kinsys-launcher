@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.38.0",
-  "versionCode": 105,
-  "notes": "Adds third-party Icon Pack support (Nova, ADW, Apex, GO, LauncherPro, Tesla, Atom, and Icon Pack Studio) with dynamic calendar icons and unthemed icon masking in Settings → App Drawer, plus Per-App Custom Icons: long-press any app and choose Change icon to browse/search pack drawables or pick a custom photo via Android’s permissionless file picker.",
-  "sha256": "2f00387914845b4f1a8e7918644516899b9be39602cc0816552a815b3499b56a",
-  "size": 9247351,
+  "versionName": "1.38.1",
+  "versionCode": 106,
+  "notes": "Adds 6 pre-installed KINTO studio icon packs (Obsidian Glass, AURA Prism, Midnight Neon, Adaptive Dark, Ceramic Frost, and Minimal Mono) that theme every installed app out of the box—no downloads required—alongside third-party Google Play and Icon Pack Studio packs. Also adds extra launcher theme category queries so more third-party packs are discovered automatically.",
+  "sha256": "895c21b7f5147bb1ee180f77a99eb37d96576159ae271a46b5fe46e770268fc2",
+  "size": 9259639,
   "parts": 13
 }
