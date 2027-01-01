@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.38.3",
-  "versionCode": 108,
-  "notes": "Fixes AURA StandBy auto-launching while playing games (such as Call of Duty: Mobile) or using other foreground apps while charging. StandBy now launches only from KINTO Home or the lock screen (never during active apps, split-screen/pop-up windows, or active calls), pauses StandBy accelerometer monitoring while other apps are in the foreground to save battery, and respects active touches on Home.",
-  "sha256": "443aa66e696f9274f4c137375165f2f9a8b3b38bfad1bce44cc034b867746259",
-  "size": 9259639,
+  "versionName": "1.39.0",
+  "versionCode": 109,
+  "notes": "Adds Native Android Home Widgets & Swipeable Widget Stacks with zero new permissions. Browse installed widgets grouped by app with live previews, stack up to 6 swipeable widgets per slot (up to 2 stacks side-by-side on Fold Inner screens), choose AURA Glass or Frameless styling with Compact/Medium/Tall heights, maintain separate Cover & Inner stacks (with 1-tap copy), and position, resize, or fade widgets right inside the Spatial Home Designer.",
+  "sha256": "e8b26734642940bc001b2dea1393632bbdcc304bbadfa57d863362b0359d305f",
+  "size": 9300599,
   "parts": 13
 }
