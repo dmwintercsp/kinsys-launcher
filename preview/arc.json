@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.42.1",
-  "versionCode": 116,
-  "notes": "KINTO Preview 1.42.1 (build 116).",
-  "sha256": "8741ec3210dabcb5a14ce9e836f69c54e282563b039c29ed6512884ee4b825dc",
-  "size": 9448055,
+  "versionName": "1.43.0",
+  "versionCode": 117,
+  "notes": "KINTO Preview 1.43.0 (build 117).",
+  "sha256": "77ba357bfd9fce3d6da066af756374692c6c81837fa770ea0eda246c00e3f340",
+  "size": 9456247,
   "parts": 14
 }
