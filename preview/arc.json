@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.37.2",
-  "versionCode": 104,
-  "notes": "Rebuilds AURA StandBy initialization and exit around a sensor-fused motion, gravity, and hinge engine: requires 1.5s of surface stillness before launching into Landscape Dock, Flex Tabletop, or Cover Tent Mode (eliminating handheld/walking false triggers), and exits StandBy immediately when you unplug the charger, pick up the phone, tilt upright, fold shut, or unfold flat — with configurable Exit when picked up and Exit when unplugged toggles.",
-  "sha256": "17e414a6539a832a565b04d2459b4b745706ae714cc56f0edb20fc00fa8a803b",
-  "size": 9222775,
+  "versionName": "1.38.0",
+  "versionCode": 105,
+  "notes": "Adds third-party Icon Pack support (Nova, ADW, Apex, GO, LauncherPro, Tesla, Atom, and Icon Pack Studio) with dynamic calendar icons and unthemed icon masking in Settings → App Drawer, plus Per-App Custom Icons: long-press any app and choose Change icon to browse/search pack drawables or pick a custom photo via Android’s permissionless file picker.",
+  "sha256": "2f00387914845b4f1a8e7918644516899b9be39602cc0816552a815b3499b56a",
+  "size": 9247351,
   "parts": 13
 }
