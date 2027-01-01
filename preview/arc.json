@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.38.1",
-  "versionCode": 106,
-  "notes": "Adds 6 pre-installed KINTO studio icon packs (Obsidian Glass, AURA Prism, Midnight Neon, Adaptive Dark, Ceramic Frost, and Minimal Mono) that theme every installed app out of the box—no downloads required—alongside third-party Google Play and Icon Pack Studio packs. Also adds extra launcher theme category queries so more third-party packs are discovered automatically.",
-  "sha256": "895c21b7f5147bb1ee180f77a99eb37d96576159ae271a46b5fe46e770268fc2",
+  "versionName": "1.38.2",
+  "versionCode": 107,
+  "notes": "Fixes Icon Shape rendering so changing between Original, Squircle, Circle, Rounded, and Teardrop natively reshapes both the icon plate and glowing rim/border—plus true adaptive-icon reshaping for System default icons—eliminating cut corners on built-in packs like Midnight Neon and AURA Prism. Also widens single-column icon pack cards up to 440px so Z Fold Cover screens show full pack names without truncation.",
+  "sha256": "1636dec842e8d363dfdaca43ca6060335612f6fdf3a7880001fa93701621431a",
   "size": 9259639,
   "parts": 13
 }
