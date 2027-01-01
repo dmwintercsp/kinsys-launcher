@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.39.0",
-  "versionCode": 109,
-  "notes": "Adds Native Android Home Widgets & Swipeable Widget Stacks with zero new permissions. Browse installed widgets grouped by app with live previews, stack up to 6 swipeable widgets per slot (up to 2 stacks side-by-side on Fold Inner screens), choose AURA Glass or Frameless styling with Compact/Medium/Tall heights, maintain separate Cover & Inner stacks (with 1-tap copy), and position, resize, or fade widgets right inside the Spatial Home Designer.",
-  "sha256": "e8b26734642940bc001b2dea1393632bbdcc304bbadfa57d863362b0359d305f",
+  "versionName": "1.39.1",
+  "versionCode": 110,
+  "notes": "Adds 1-tap widget placement directly inside touch-and-hold Home Edit mode (top-bar + button, Tune + Widget chip, and dedicated Widgets tab) and expands Android 11+ widget discovery (with zero new permissions) to capture system, widget-only, and work-profile providers such as Samsung Weather, Battery/Device Care, Galaxy Wearable, and Modes & Routines.",
+  "sha256": "dbfceed66550b73bfcf66d15a8691384fcd4af622efb792c486c02ffe659c08d",
   "size": 9300599,
   "parts": 13
 }
