@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.35.0",
-  "versionCode": 98,
-  "notes": "Adds complete Settings Backup & Restore using Android’s native file picker with restore previews and one-tap undo, launcher-wide Icon Customization (Squircle, Circle, Rounded, Teardrop shapes, 85–120% scaling, and AURA Monochrome / Adaptive Tint), and Custom Home Gestures (assignable double-tap, split swipe-down, swipe-up, and two-finger swipe-up actions).",
-  "sha256": "734befce128f5bf005dc3444255bdde4c07d8339aa0bf187b8365341741a4d83",
-  "size": 9165159,
+  "versionName": "1.36.0",
+  "versionCode": 99,
+  "notes": "Adds universal foldable posture detection across Clamshell/Flip, Book Fold, and Tri-Fold/Expanded displays (four independent saved profiles), plus a dedicated Clamshell Outer Cover Micro-Deck and half-folded Flex Tabletop Stage with live previews in Home settings. Upgrades Solicitation Shield & Shield Rules with built-in carrier bloatware/Maestro promo removal, recent hidden system apps in the rule picker, Any-app label matching, and one-tap Android App Info shortcuts.",
+  "sha256": "9881ba3d6a2a38003a6ce59765cfa5e5608e5de9fb35105a1f3f67749e89f0dd",
+  "size": 9181543,
   "parts": 13
 }
