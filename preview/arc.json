@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.36.2",
-  "versionCode": 101,
-  "notes": "Fixes AURA StandBy live weather so the Weather card displays current local conditions whenever Weather and Approximate location are enabled, and moves the Weather toggle higher up in Home screen settings.",
-  "sha256": "76a17f52438cef1f504acc9cfdf992a5405030ea6d8231d48f0ac92ee6a25369",
-  "size": 9181543,
+  "versionName": "1.37.0",
+  "versionCode": 102,
+  "notes": "Adds AURA StandBy Tent Mode for foldables propped in an inverted V on the outer Cover display (Galaxy Z Fold and Flip). Automatically detects half-folded Cover screen postures without adding an inner crease, enables 360° full-sensor auto-rotation so the display stays right-side-up on either side, and adds a 1-tap Tent toggle, 180° software Flip button, and Tent Mode trigger setting.",
+  "sha256": "79d29e2cc10d27abb1deb08390c282e966852ea87635f8bb4ad0fbf48b7363d9",
+  "size": 9185639,
   "parts": 13
 }
