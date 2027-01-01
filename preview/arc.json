@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.36.1",
-  "versionCode": 100,
-  "notes": "Condenses the Kinto Settings menu so all sections—including a distinct mint-highlighted Software update card—fit comfortably without overscrolling into Preferences.",
-  "sha256": "3e50ef532168bcac921dc1788900388dee8358c6e8385f865fb2f653e6584bdb",
+  "versionName": "1.36.2",
+  "versionCode": 101,
+  "notes": "Fixes AURA StandBy live weather so the Weather card displays current local conditions whenever Weather and Approximate location are enabled, and moves the Weather toggle higher up in Home screen settings.",
+  "sha256": "76a17f52438cef1f504acc9cfdf992a5405030ea6d8231d48f0ac92ee6a25369",
   "size": 9181543,
   "parts": 13
 }
