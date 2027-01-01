@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.36.0",
-  "versionCode": 99,
-  "notes": "Adds universal foldable posture detection across Clamshell/Flip, Book Fold, and Tri-Fold/Expanded displays (four independent saved profiles), plus a dedicated Clamshell Outer Cover Micro-Deck and half-folded Flex Tabletop Stage with live previews in Home settings. Upgrades Solicitation Shield & Shield Rules with built-in carrier bloatware/Maestro promo removal, recent hidden system apps in the rule picker, Any-app label matching, and one-tap Android App Info shortcuts.",
-  "sha256": "9881ba3d6a2a38003a6ce59765cfa5e5608e5de9fb35105a1f3f67749e89f0dd",
+  "versionName": "1.36.1",
+  "versionCode": 100,
+  "notes": "Condenses the Kinto Settings menu so all sections—including a distinct mint-highlighted Software update card—fit comfortably without overscrolling into Preferences.",
+  "sha256": "3e50ef532168bcac921dc1788900388dee8358c6e8385f865fb2f653e6584bdb",
   "size": 9181543,
   "parts": 13
 }
