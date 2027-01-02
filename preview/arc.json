@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.51.0",
-  "versionCode": 129,
-  "notes": "Introduces the new IntentOS Orbital Prism adaptive app icon (luminous opalescent AURA orb cradled by a glowing kinetic Arc crescent with Android 13+ Material You monochrome support) and transforms Founder's Edition into the extravagant Vanguard Genesis Suite. Exclusively for Founder's Edition: a true 3D Vanguard Astrolabe AURA Orb with dual counter-rotating metallic champagne-gold gyroscopic rings, diamond corona starlight motes, and liquid-gold/sapphire caustic shaders; the Founder-only Vanguard Sovereign Arc skin (obsidian-velvet glass, brushed champagne-gold trims, precision astrolabe degree ticks); the Vanguard Chronometer clock face across Home and AURA StandBy; and the Community-ready Genesis Founder Pass (#001/500) with customizable creator handle, signed .intent setup provenance badges, 1-tap Equip Full Vanguard Suite, and a high-res PNG Founder Showcase Card exporter.",
-  "sha256": "31285d20125d52ae201b25d8ea60434de9dbfa6a167666a952b3fd9c62d8f931",
-  "size": 9617317,
+  "versionName": "1.52.0",
+  "versionCode": 130,
+  "notes": "Adds Animated Always On Display (AOD) Objects across both IntentOS and Samsung's native hardware AOD with zero new permissions. Enables a dedicated pure #000000 OLED-black Ambient AOD mode inside AURA StandBy and Android Screen Saver (with low-power 15 fps pacing, OLED pixel-shift burn-in drift, Night Mode crimson shift, and a 1-tap StandBy/AOD HUD toggle) featuring 6 seamless looping animated objects: AURA Breath and Kinetic Arc (Free), Eclipse Corona, Pulse Horizon, and Starfield Drift (Pro), and the Founder-exclusive Vanguard Astrolabe with dual rotating metallic gold rings, diamond starlight motes, and micro-engraved Genesis serial (#001/500). Adds an offline GIF89a exporter in StandBy Settings and the Genesis Founder Pass that saves looping pure-black AOD GIFs (and Founder Showcase PNGs) straight to Gallery (Pictures/IntentOS AOD) plus a 1-tap Samsung AOD Settings shortcut.",
+  "sha256": "8878cc98a47fddcf98074d838b21feb5430e41fd622f7d8e1a631a26eb5ba3ee",
+  "size": 9633701,
   "parts": 14
 }
