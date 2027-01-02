@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.49.1",
-  "versionCode": 125,
-  "notes": "Fixes Arc layout parity between Home and in-app overlays right after updates and across Cover/Inner fold transitions: the overlay now resolves the active display profile immediately, syncs live stage dimensions, app labels, categories, vault privacy, and usage history before the first gesture frame, and updates automatically on fold/unfold. Fixes the slight shader rectangle visible when opening and closing Arc on non-Graphite styles (Glass, Star Dust, Monolith, Spatial Glass, and Universe skins) by separating the full-screen ambient scrim into a clean opacity fade that never scales during collapse and disabling broken full-screen CSS backdrop blur on transparent Android WebViews.",
-  "sha256": "e97e6d46ea95959cf78cb0fdaedcfca2bfcf6164a7bfaee1ea95da5d713993c2",
+  "versionName": "1.49.2",
+  "versionCode": 126,
+  "notes": "Removes the full-screen tinted backdrop shader wash from all non-Graphite Arc styles (Glass, Star Dust, Monolith, Tactical, Cyberpunk, Spatial Glass, and all Universe skins) so every Arc style floats transparently over Home and other apps just like Graphite (Dot Matrix)—eliminating the grey/lavender screen haze and horizontal status-bar seam on open and close while adding a clean floating drop shadow around the radial fan.",
+  "sha256": "a8090f0ebb2362d808e341d7ad52ad516728616c3552311dd760a6284a590e3d",
   "size": 9558647,
   "parts": 14
 }
