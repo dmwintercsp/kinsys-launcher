@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.48.0",
-  "versionCode": 122,
-  "notes": "Fixes Custom Face refresh on banking and account widgets (such as USAA): broadens automatic refresh-button detection, keeps the Refresh chip visible when account data reports unavailable, adds 1-tap Native Peek ('Done · Custom') right on Home with automatic return once balances load, and adds a Refresh Button Target picker and Test button in Widget Studio. Adds two new AURA StandBy panes—Calendar & Next Event (with Next Alarm display and lock-screen privacy masking) and Ambient Photo Frame (using Android's permissionless photo picker plus built-in procedural plates). Expands AURA Voice with live offline countdown timers, Clock alarm handoff, calendar queries and quick-add events, and multi-step compound voice commands.",
-  "sha256": "5f46b6c9456d27520abe9ca72203dca6c49674f8c9b43ee01f73b3b58b2835d3",
-  "size": 9538167,
+  "versionName": "1.48.1",
+  "versionCode": 123,
+  "notes": "Fixes AURA StandBy Tent Mode and Home widget layout regressions: adds a settle-first reposition grace window when switching to Cover Tent Mode or launching StandBy in-hand so StandBy won't exit while you fold and prop your phone into position (re-arming pickup exit automatically once still), makes the StandBy Sleep button collapse back to your previous widget on second tap without hijacking Tent Mode's starting pane, fixes native Home widgets (such as USAA) overlapping Sudoku when a timer or Mode pill appears above them, hides native widgets behind the AURA Voice backdrop, and polishes AURA Voice timer and reminder phrasing.",
+  "sha256": "4ccdb1ce4cf46120342db89c62f1f04c19a0e8c413d802a5523065af74ebba5c",
+  "size": 9542263,
   "parts": 14
 }
