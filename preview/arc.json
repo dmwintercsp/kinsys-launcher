@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.50.0",
-  "versionCode": 128,
-  "notes": "Rebrands the launcher experience to IntentOS (preserving your existing setup, preferences, and seamless updates) and prepares for Google Play Console Phase 1 Closed Testing. Introduces IntentOS Free, IntentOS Pro ($4.99/mo or $29.99/yr), and IntentOS Founder's Edition ($59.99 one-time, first 500 early adopters) with 100% on-device AI, keeping all built-in Solicitation Shield spam removal Free for everyone. Adds the Closed Testing Preview Switcher (Free / Pro / Founder) and 15-Minute Live Pro Sandbox inside IntentOS Pro settings, .intent CORE/PRO backup compatibility tagging (with Apply Free Layers Only or Live Sandbox restore), the Founder-exclusive animated Vanguard AURA spectrum, and a Settings Founder badge. Fixes duplicate Android/Samsung and launcher notification banners reappearing after updates by automatically detecting native heads-up drift and retrying suppression after Shizuku reconnects.",
-  "sha256": "e45facff218243011865634bffcb752860e44134ddea674cb7a6d9237a245010",
-  "size": 9570935,
+  "versionName": "1.51.0",
+  "versionCode": 129,
+  "notes": "Introduces the new IntentOS Orbital Prism adaptive app icon (luminous opalescent AURA orb cradled by a glowing kinetic Arc crescent with Android 13+ Material You monochrome support) and transforms Founder's Edition into the extravagant Vanguard Genesis Suite. Exclusively for Founder's Edition: a true 3D Vanguard Astrolabe AURA Orb with dual counter-rotating metallic champagne-gold gyroscopic rings, diamond corona starlight motes, and liquid-gold/sapphire caustic shaders; the Founder-only Vanguard Sovereign Arc skin (obsidian-velvet glass, brushed champagne-gold trims, precision astrolabe degree ticks); the Vanguard Chronometer clock face across Home and AURA StandBy; and the Community-ready Genesis Founder Pass (#001/500) with customizable creator handle, signed .intent setup provenance badges, 1-tap Equip Full Vanguard Suite, and a high-res PNG Founder Showcase Card exporter.",
+  "sha256": "31285d20125d52ae201b25d8ea60434de9dbfa6a167666a952b3fd9c62d8f931",
+  "size": 9617317,
   "parts": 14
 }
