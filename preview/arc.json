@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.49.0",
-  "versionCode": 124,
-  "notes": "Upgrades AURA Structured Layout Planner with multi-turn refinement memory ('Make it 4 instead', 'Exclude Instagram'), folder editing/renaming, slice removal/reordering, smart app matching with 1-tap disambiguation chips, in-session draft Undo/Redo, visual step chips, and 1-tap Contextual Mode linking on saved Arc profiles. Expands Arc Tools & Edge Panel to 7 offline utilities by adding Quick Calculator (with Tip & Split), Quick Scratchpad (sticky notes & checklists), Timers & Stopwatch (synced with the Home/StandBy timer pill), and opt-in Pinned Snippets in Clipboard Vault. Converts StandBy Sleep Studio into a dedicated closable menu overlay (removing it from the widget scroll stack so swiping never freezes), clears Tent Mode HUD/dot overlaps, avoids Samsung's rear-camera transfer dialog on Cover Tent, and prevents Z Fold devices from misclassifying into Clamshell Flex.",
-  "sha256": "0dd14b6690ceb991eee1fdb0a4a94021c4089e98a3f261de300251343ed457e1",
+  "versionName": "1.49.1",
+  "versionCode": 125,
+  "notes": "Fixes Arc layout parity between Home and in-app overlays right after updates and across Cover/Inner fold transitions: the overlay now resolves the active display profile immediately, syncs live stage dimensions, app labels, categories, vault privacy, and usage history before the first gesture frame, and updates automatically on fold/unfold. Fixes the slight shader rectangle visible when opening and closing Arc on non-Graphite styles (Glass, Star Dust, Monolith, Spatial Glass, and Universe skins) by separating the full-screen ambient scrim into a clean opacity fade that never scales during collapse and disabling broken full-screen CSS backdrop blur on transparent Android WebViews.",
+  "sha256": "e97e6d46ea95959cf78cb0fdaedcfca2bfcf6164a7bfaee1ea95da5d713993c2",
   "size": 9558647,
   "parts": 14
 }
