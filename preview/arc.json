@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.49.2",
-  "versionCode": 126,
-  "notes": "Removes the full-screen tinted backdrop shader wash from all non-Graphite Arc styles (Glass, Star Dust, Monolith, Tactical, Cyberpunk, Spatial Glass, and all Universe skins) so every Arc style floats transparently over Home and other apps just like Graphite (Dot Matrix)—eliminating the grey/lavender screen haze and horizontal status-bar seam on open and close while adding a clean floating drop shadow around the radial fan.",
-  "sha256": "a8090f0ebb2362d808e341d7ad52ad516728616c3552311dd760a6284a590e3d",
+  "versionName": "1.49.3",
+  "versionCode": 127,
+  "notes": "Adds optical top and bottom scroll fade masks to Kinto Settings and AURA Brief (plus soft edge feathering on the Brief mode chips) so the AURA orb and cards dissolve smoothly when scrolling instead of clipping hard under the header. Overhauls notification banner swipe dismissal with rubber-band drag physics, live opacity and scale feedback, velocity-aware flick detection, smooth spring-back on cancel, soft horizontal edge feathering, and animation-end window handoff—plus smooth animated auto-timeout exit—so swiping banners away completes cleanly without cutting off mid-motion.",
+  "sha256": "e1d5bb6c93f33626fa4f0bc38d0ead52ab7f6e4319efd8f4223e100b6c4b0d82",
   "size": 9558647,
   "parts": 14
 }
