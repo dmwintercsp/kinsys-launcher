@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.47.0",
-  "versionCode": 121,
-  "notes": "KINTO Preview 1.47.0 (build 121).",
-  "sha256": "4e42d9648064c346a1b33d329416297774dcb23a28c9a430a7018ee5b48e7a00",
-  "size": 9509495,
+  "versionName": "1.48.0",
+  "versionCode": 122,
+  "notes": "Fixes Custom Face refresh on banking and account widgets (such as USAA): broadens automatic refresh-button detection, keeps the Refresh chip visible when account data reports unavailable, adds 1-tap Native Peek ('Done · Custom') right on Home with automatic return once balances load, and adds a Refresh Button Target picker and Test button in Widget Studio. Adds two new AURA StandBy panes—Calendar & Next Event (with Next Alarm display and lock-screen privacy masking) and Ambient Photo Frame (using Android's permissionless photo picker plus built-in procedural plates). Expands AURA Voice with live offline countdown timers, Clock alarm handoff, calendar queries and quick-add events, and multi-step compound voice commands.",
+  "sha256": "5f46b6c9456d27520abe9ca72203dca6c49674f8c9b43ee01f73b3b58b2835d3",
+  "size": 9538167,
   "parts": 14
 }
