@@ -1,9 +1,9 @@
 {
   "package": "com.kintolauncher.kinsys.preview",
-  "versionName": "1.49.3",
-  "versionCode": 127,
-  "notes": "Adds optical top and bottom scroll fade masks to Kinto Settings and AURA Brief (plus soft edge feathering on the Brief mode chips) so the AURA orb and cards dissolve smoothly when scrolling instead of clipping hard under the header. Overhauls notification banner swipe dismissal with rubber-band drag physics, live opacity and scale feedback, velocity-aware flick detection, smooth spring-back on cancel, soft horizontal edge feathering, and animation-end window handoff—plus smooth animated auto-timeout exit—so swiping banners away completes cleanly without cutting off mid-motion.",
-  "sha256": "e1d5bb6c93f33626fa4f0bc38d0ead52ab7f6e4319efd8f4223e100b6c4b0d82",
-  "size": 9558647,
+  "versionName": "1.50.0",
+  "versionCode": 128,
+  "notes": "Rebrands the launcher experience to IntentOS (preserving your existing setup, preferences, and seamless updates) and prepares for Google Play Console Phase 1 Closed Testing. Introduces IntentOS Free, IntentOS Pro ($4.99/mo or $29.99/yr), and IntentOS Founder's Edition ($59.99 one-time, first 500 early adopters) with 100% on-device AI, keeping all built-in Solicitation Shield spam removal Free for everyone. Adds the Closed Testing Preview Switcher (Free / Pro / Founder) and 15-Minute Live Pro Sandbox inside IntentOS Pro settings, .intent CORE/PRO backup compatibility tagging (with Apply Free Layers Only or Live Sandbox restore), the Founder-exclusive animated Vanguard AURA spectrum, and a Settings Founder badge. Fixes duplicate Android/Samsung and launcher notification banners reappearing after updates by automatically detecting native heads-up drift and retrying suppression after Shizuku reconnects.",
+  "sha256": "e45facff218243011865634bffcb752860e44134ddea674cb7a6d9237a245010",
+  "size": 9570935,
   "parts": 14
 }
